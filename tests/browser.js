@@ -89,6 +89,7 @@ try {
     );
     await click("#upload");
     await page.selectOption("#camera", "drone");
+    await page.selectOption("#autoRead", "");
     await page.setInputFiles("#file", process.env.CLIP || "tests/approach.mp4");
     await page.setInputFiles("#sensor", {
       name: "flight.csv",

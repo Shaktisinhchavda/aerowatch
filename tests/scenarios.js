@@ -37,10 +37,12 @@ try {
     } else
       assert.equal((await page.locator("#timeline button").count()) > 0, true);
   }
+  await page.click(".tools summary");
   await page.selectOption("#scenario", "Midnight gate");
   await page.waitForSelector("#items .event");
   assert.match(await page.innerText("#items"), /00:01:00/);
   await page.screenshot({ path: "tmp/midnight.png" });
+  await page.click(".tools summary");
   await page.selectOption("#scenario", "Daily patrol");
   await page.waitForFunction(
     () => document.querySelector("#status").textContent === "21/21 samples",

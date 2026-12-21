@@ -11,6 +11,7 @@ try {
   await page.click("#items .event:first-child");
   await page.waitForTimeout(400);
   await page.screenshot({ path: "tmp/live.png" });
+  await page.click("#memoryDetails summary");
   await page.click("#readFrames");
   await page.waitForFunction(
     () =>
@@ -22,8 +23,8 @@ try {
     await page.innerText("#readState"),
     await page.innerText("#caption"),
   );
-  assert.match(await page.innerText("#caption"), /SmolVLM/);
-  await page.click("#askQuick");
+  assert.match(await page.innerText("#frameModel"), /SmolVLM/);
+  await page.click("#ask");
   await page.fill("#question", "What color is the shirt in frame 42?");
   await page.click("#askForm button");
   await page.click("#look");

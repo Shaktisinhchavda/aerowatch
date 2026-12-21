@@ -28,8 +28,7 @@
     <main class="wrap">
       <section id="review">
         <div id="launch">
-          <span class="eyebrow">VIDEO</span
-          ><select aria-label="Choose real footage" id="sample">
+          <select aria-label="Choose real footage" id="sample">
             <option value="" disabled>Choose real footage</option>
             <optgroup label="Ground camera">
               <option value="delivery">Residential gate</option>
@@ -40,28 +39,29 @@
               <option value="lot">North parking lot</option>
               <option value="sidewalk">Sidewalk presence</option>
               <option value="gate">Toll gate crossings</option>
-            </optgroup></select
-          ><button id="rerun" class="primary">Analyze video again</button>
-          <a id="downloadClip" download>Download MP4</a>
-          <button id="simulate">Run simulation</button
-          ><select aria-label="Simulation scenario" id="scenario"></select>
+            </optgroup>
+          </select>
+          <div id="source" class="eyebrow"></div>
+          <button id="save">Save locally</button>
+          <details class="tools">
+            <summary>More</summary>
+            <div class="pop">
+              <button id="rerun">Analyze video again</button>
+              <a id="downloadClip" download>Download MP4</a>
+              <button id="export">Export analysis</button>
+              <button id="simulate">Run simulation</button>
+              <select aria-label="Simulation scenario" id="scenario"></select>
+            </div>
+          </details>
         </div>
-        <div class="heading">
-          <div>
-            <div class="eyebrow" id="source">VIDEO REVIEW</div>
-            <h1 id="name">Loading footage…</h1>
-          </div>
-          <div class="actions">
-            <button id="save"><i data-lucide="bookmark"></i>Save locally</button
-            ><button id="export"><i data-lucide="download"></i>Export</button>
-          </div>
-        </div>
+        <h1 id="name">Opening video…</h1>
         <div id="progress" hidden>
           <div id="state"></div>
           <progress></progress><button id="cancel">Cancel</button>
         </div>
+
         <div class="columns">
-          <div>
+          <div class="recording">
             <article class="player">
               <div id="stage">
                 <video id="video" muted playsinline preload="auto"></video>
@@ -104,30 +104,25 @@
                 </button>
               </div>
             </article>
-            <div id="caption"></div>
-            <article class="flight">
-              <div class="bar">
-                <h3><i data-lucide="radio"></i>Flight telemetry</h3>
-                <span class="pill" id="telemetryType"></span>
-              </div>
-              <div id="readings"></div>
-            </article>
+
+            <div id="coverageRow">
+              <span id="coverage"></span
+              ><span id="readState" role="status"></span
+              ><button id="stopRead" hidden>Stop</button>
+            </div>
           </div>
-          <article class="panel">
+          <article id="frameReview">
             <div class="bar">
-              <h2><i data-lucide="scan-eye"></i>Video analyst</h2>
-              <span id="status" class="pill"></span>
+              <h2 id="frameTitle">Frame analysis</h2>
+              <span class="pill" id="frameModel"></span>
             </div>
-            <div class="recap" id="summary"></div>
-            <div id="counts"></div>
-            <button id="askQuick" hidden></button>
-            <div class="tabs">
-              <button data-panel="alerts" class="on">
-                Alerts <span id="badge"></span></button
-              ><button data-panel="objects">In frame</button
-              ><button data-panel="logs">Track log</button>
+            <div id="caption"></div>
+            <div id="contextLines">
+              <h3 id="comparison">Change</h3>
+              <p id="change"></p>
+              <h3 id="verdict">Rule check</h3>
+              <p id="assessment"></p>
             </div>
-            <div id="items"></div>
             <button class="ask" id="ask">
               <i data-lucide="messages-square"></i>Ask about this video<i
                 data-lucide="arrow-up-right"
@@ -135,57 +130,84 @@
             </button>
           </article>
         </div>
-        <article id="memory" hidden>
-          <div class="bar">
-            <div>
-              <div class="eyebrow" id="coverage"></div>
-              <h2>Visual memory</h2>
+        <div class="lower">
+          <article class="panel">
+            <div class="tabs">
+              <button data-panel="alerts" class="on">
+                Alerts <span id="badge"></span></button
+              ><button data-panel="objects">In frame</button
+              ><button data-panel="logs">Track log</button>
             </div>
-            <button id="askMemory" class="primary">Ask the analyst ↗</button>
-          </div>
-          <div id="decision"></div>
-          <div id="chapters"></div>
-          <div id="readerControls">
-            <select id="sampling" aria-label="Frames to describe">
-              <option value="current">Current frame</option>
-              <option value="sample">Every second</option>
-              <option value="all">Every frame</option>
-            </select>
-            <button id="readFrames">Read with AI</button
-            ><button id="stopRead" hidden>Stop</button>
-            <span id="readState" role="status"></span>
-          </div>
-          <small
-            >SmolVLM runs locally after a first download of about 215 MB. New
-            notes replace those on selected frames. Verify interpretations
-            against the video.</small
-          >
-        </article>
-        <article class="rules">
-          <div>
-            <h3><i data-lucide="scan-line"></i>Watch zone</h3>
-            <p id="zoneText"></p>
-          </div>
-          <div class="actions">
-            <button id="edit">Draw zone</button
-            ><button id="settings">
-              <i data-lucide="sliders-horizontal"></i>Rules
-            </button>
-          </div>
-        </article>
-        <article class="brief">
-          <div class="bar">
-            <h2>Activity timeline</h2>
-            <button id="incidentReport">Export brief</button
-            ><select id="timelineFilter" aria-label="Filter events">
-              <option value="">All activity</option>
-              <option value="alert">Incidents</option>
-              <option value="entered">Entries</option>
-              <option value="exited">Exits</option>
-            </select>
-          </div>
-          <div id="timeline"></div>
-        </article>
+            <div id="items"></div>
+          </article>
+          <article class="overview">
+            <div class="bar">
+              <h2>Video summary</h2>
+              <span class="pill" id="status"></span>
+            </div>
+            <div class="recap" id="summary"></div>
+            <div id="counts"></div>
+            <div class="rules">
+              <div>
+                <h3><i data-lucide="scan-line"></i>Watch zone</h3>
+                <p id="zoneText"></p>
+              </div>
+              <div class="actions">
+                <button id="edit">Draw zone</button
+                ><button id="settings">
+                  <i data-lucide="sliders-horizontal"></i>Rules
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+        <div id="memory">
+          <details id="memoryDetails">
+            <summary>Visual notes &amp; AI settings</summary>
+            <div id="readerControls">
+              <select id="sampling" aria-label="Frames to describe">
+                <option value="current">Current frame</option>
+                <option value="sample">Every second</option>
+                <option value="all">Every frame</option>
+              </select>
+              <button id="readFrames">Read with AI</button>
+            </div>
+            <small
+              >SmolVLM runs locally after a first download of about 215 MB. New
+              notes replace those on selected frames. Verify interpretations
+              against the video.</small
+            >
+
+            <div id="decision"></div>
+            <div id="chapters"></div>
+          </details>
+        </div>
+        <details id="timelineDetails">
+          <summary>Activity timeline</summary>
+          <article class="brief">
+            <div class="bar">
+              <h2>Activity timeline</h2>
+              <button id="incidentReport">Export brief</button
+              ><select id="timelineFilter" aria-label="Filter events">
+                <option value="">All activity</option>
+                <option value="alert">Incidents</option>
+                <option value="entered">Entries</option>
+                <option value="exited">Exits</option>
+              </select>
+            </div>
+            <div id="timeline"></div>
+          </article>
+        </details>
+        <details id="telemetryDetails">
+          <summary>Flight telemetry</summary>
+          <article class="flight">
+            <div class="bar">
+              <h3><i data-lucide="radio"></i>Flight telemetry</h3>
+              <span class="pill" id="telemetryType"></span>
+            </div>
+            <div id="readings"></div>
+          </article>
+        </details>
         <p id="notice"></p>
       </section>
       <section id="evidence" hidden>
@@ -302,9 +324,9 @@
           ><small>Up to 120 seconds, 7,200 frames, 4K and 200 MB.</small>
           <label
             >Visual reasoning<select id="autoRead">
-              <option value="">Detections and tracking</option>
+              <option value="">Detections only</option>
               <option value="sample">Add AI notes every second</option>
-              <option value="all">Add AI notes on every frame</option>
+              <option selected value="all">AI notes on every frame</option>
             </select></label
           >
           <small

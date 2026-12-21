@@ -7,6 +7,7 @@ try {
   await page.goto(process.env.URL || "http://localhost:4174/");
   await page.waitForSelector("#items .event");
   assert.equal(await page.innerText("#name"), "Residential gate");
+  await page.click(".tools summary");
   await page.click("#rerun");
   await page.waitForFunction(
     () => document.querySelector("#status").textContent === "Analyzing",

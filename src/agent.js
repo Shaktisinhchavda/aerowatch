@@ -1,3 +1,4 @@
+import { explainFrame } from "./frame.js";
 import { observe, advice, describe, timeOf } from "./scenarios.js";
 import { iou } from "./boxes.js";
 export const kinds = [
@@ -255,9 +256,15 @@ export class Analyst {
         hits: match.hits + 1,
         peak: Math.max(match.peak, b.score),
       });
-      frame.boxes.push({ ...b, track: match.track, inZone: !!inZone });
+      frame.boxes.push({
+        ...b,
+        track: match.track,
+        inZone: !!inZone,
+        zoneSeconds: inZone ? t - match.since : 0,
+      });
     }
     frame.description = describe(this, frame);
+    if (!this.sim) frame.analysis = explainFrame(this, frame);
     this.frames.push(frame);
     return frame;
   }

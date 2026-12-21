@@ -18,12 +18,25 @@ try {
   assert.match(await p.innerText("#summary"), /yellow item/);
   await click("#items .event:first-child");
   await p.waitForFunction(() =>
-    document.querySelector("#caption").textContent.includes("Qwen3-VL"),
+    document.querySelector("#frameModel").textContent.includes("Qwen3-VL"),
   );
   await p.waitForTimeout(250);
+  assert.equal(await p.innerText("#frameTitle"), "Frame 42");
+  assert.match(await p.innerText("#verdict"), /alert triggered/i);
+  await p.keyboard.press("ArrowLeft");
+  assert.equal(await p.innerText("#frameTitle"), "Frame 41");
+  assert.match(await p.innerText("#assessment"), /3.875 s/);
+  await p.keyboard.press("ArrowRight");
+  await p.waitForFunction(
+    () => document.getElementById("frameTitle").textContent === "Frame 42",
+  );
+  await p.waitForTimeout(200);
   await p.screenshot({ path: "tmp/review.png" });
+  await click("#memoryDetails summary");
   await p.locator("#memory").screenshot({ path: "tmp/story.png" });
-  await click("#askQuick");
+  await click("#memoryDetails summary");
+  await click("#ask");
+  assert.match(await ask("Explain this frame"), /observed for 4 s/);
   assert.match(await ask("What were they holding?"), /yellow item/);
   const id = async () =>
     Number(await p.locator("#reply button").first().getAttribute("data-frame"));

@@ -35,6 +35,7 @@ export function record(a, f) {
     note: f.note || "",
     model: f.reader,
     facts: f.description,
+    analysis: f.analysis,
     changes: f.changes,
     telemetry: f.telemetry,
     alerts: a.alerts.filter((r) => r.id === f.id).map((r) => r.title),
@@ -163,6 +164,19 @@ export function recall(a, q, history = []) {
       return result(line(f), [f], "Temporal comparison");
     }
   }
+  if (
+    target?.analysis &&
+    /why|explain|reason|chang|happen|alert|compare|review/i.test(q)
+  )
+    return result(
+      line(target) +
+        " " +
+        target.analysis.change +
+        " " +
+        target.analysis.reason,
+      [target],
+      "Frame analysis",
+    );
   if (
     target &&
     target.note &&

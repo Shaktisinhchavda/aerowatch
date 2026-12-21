@@ -8,6 +8,7 @@ export function paintMemory(a, run, busy) {
   $("coverage").textContent =
     n + " visual notes · " + a.frames.length + " indexed frames";
   $("readFrames").disabled = busy || !a.frames.length;
+  if (busy) return;
   const plan = assess(a);
   const decision = $("decision");
   decision.textContent = plan.text;

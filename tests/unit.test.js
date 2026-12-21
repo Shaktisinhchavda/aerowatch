@@ -309,3 +309,30 @@ test("no latent memory leaks between recordings", () => {
   assert.ok(!recall(a, "What were they holding?").text.includes("yellow"));
   assert.deepEqual(recall(a, "What was visible at 00:59?").refs, []);
 });
+
+test("frame changes are chronological and frozen at the time of observation", () => {
+  const a = gateMemory();
+  const [first, before, at, after] = [1, 41, 42, 43].map(
+    (i) => a.frames[i - 1],
+  );
+  assert.match(first.analysis.change, /Start of recording/);
+  assert.match(before.analysis.reason, /3.875 s/);
+  assert.equal(before.analysis.alert, false);
+  assert.equal(at.analysis.alert, true);
+  assert.equal(after.analysis.alert, false);
+  assert.match(after.analysis.reason, /already reached/);
+  assert.match(recall(a, "Explain frame 42").text, /observed for 4 s/);
+});
+test("every real frame has its own visual note and a computed explanation", () => {
+  let total = 0;
+  for (const key of Object.keys(examples)) {
+    const notes = JSON.parse(readFileSync("public/" + key + ".notes.json"));
+    const a = new Analyst(examples[key]);
+    for (const f of JSON.parse(readFileSync("public/" + key + ".json"))) {
+      const row = a.ingest({ ...f, note: notes[f.id] });
+      assert.ok(row.note.trim() && row.analysis.reason && row.analysis.change);
+      total++;
+    }
+  }
+  assert.equal(total, 1029);
+});

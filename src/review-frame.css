@@ -1,0 +1,240 @@
+#launch {
+  display: flex;
+  margin: 18px 0;
+  gap: 12px;
+  align-items: center;
+}
+#sample {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  padding-left: 0;
+  background: transparent;
+  border: 0;
+  max-width: 52%;
+}
+#launch #source {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #61727c;
+}
+#launch #save {
+  margin-left: auto;
+}
+#launch .tools {
+  position: relative;
+}
+#launch summary,
+#launch #save {
+  font-size: 14px;
+  color: #244356;
+  background: white;
+  border: 1px solid #d7dde3;
+  padding: 8px 13px;
+  border-radius: 8px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.pop {
+  position: absolute;
+  z-index: 8;
+  top: 48px;
+  right: 0;
+  padding: 10px;
+  background: white;
+  box-shadow: 0 10px 32px #162b4125;
+  border: 1px solid #d7dde3;
+  border-radius: 12px;
+  width: 220px;
+  display: grid;
+  gap: 4px;
+}
+.pop > * {
+  display: block;
+  margin: 0 !important;
+  text-align: left;
+  padding: 9px 12px;
+  border: none;
+  font-size: 14px !important;
+  text-decoration: none;
+}
+.pop > *:hover {
+  background: #eff6f5;
+}
+#review #name {
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+#frameReview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-self: stretch;
+  padding: 22px;
+}
+#frameReview .bar {
+  padding: 0 0 16px;
+  border-bottom: 1px solid #e3e9ed;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#frameTitle {
+  font-variant-numeric: tabular-nums;
+  font-size: 21px;
+}
+#frameReview #caption {
+  background: transparent;
+  color: #172937;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.55;
+  margin: 18px 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+#contextLines {
+  flex: 1;
+}
+#contextLines h3 {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #417367;
+  margin: 4px 0;
+}
+#contextLines p {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #445365;
+  margin: 0 0 17px;
+}
+#frameReview.triggered #verdict {
+  color: #a74e0c;
+}
+#frameReview.triggered #assessment {
+  color: #85400b;
+}
+#frameReview .ask {
+  margin: 8px 0 0;
+}
+#coverageRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  padding: 10px 2px 0;
+  color: #556975;
+  font-size: 12px;
+}
+#coverageRow #stopRead {
+  padding: 4px 9px;
+}
+.lower {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  margin: 20px 0;
+}
+.lower > * {
+  min-width: 0;
+}
+.lower .rules {
+  border-top: 1px solid #e2e9ed;
+  margin: 0;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.lower .actions {
+  flex-wrap: wrap;
+}
+#review #memory {
+  padding: 0;
+  margin: 0;
+}
+#review > details,
+#memoryDetails {
+  background: white;
+  border: 1px solid #dfe6ec;
+  border-radius: 12px;
+  margin: 10px 0;
+  padding: 16px 20px;
+}
+#memoryDetails[open] > summary {
+  margin-bottom: 14px;
+}
+#memoryDetails #decision {
+  margin-top: 14px;
+}
+#review .columns {
+  align-items: start;
+}
+#review .recording {
+  min-width: 0;
+}
+#review #frameReview {
+  align-self: stretch;
+}
+#readerControls button {
+  white-space: normal;
+}
+@media (max-width: 960px) {
+  #review .columns,
+  .lower {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  #launch #source {
+    display: none;
+  }
+  #frameReview {
+    padding: 16px;
+  }
+  #frameReview #caption {
+    margin: 12px 0;
+    font-size: 16px;
+  }
+  .lower #items {
+    height: auto;
+    max-height: 280px;
+    min-height: 90px;
+  }
+  .lower .tabs {
+    gap: 3px;
+    padding: 0 10px;
+  }
+}
+@media (max-width: 600px) {
+  #launch {
+    gap: 5px;
+    display: flex;
+    margin: 10px 0;
+  }
+  #launch #sample {
+    font-size: 15px;
+    flex: 1;
+    min-width: 0;
+  }
+  #launch #save,
+  #launch summary {
+    font-size: 12px;
+    padding: 8px;
+  }
+  #review #frameReview .bar {
+    padding-bottom: 10px;
+  }
+  #contextLines p {
+    margin-bottom: 10px;
+  }
+  #launch #downloadClip {
+    text-align: left;
+  }
+  #memoryDetails,
+  .lower .rules {
+    padding: 14px;
+  }
+  .lower .tabs button {
+    font-size: 13px;
+  }
+}

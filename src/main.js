@@ -1,8 +1,10 @@
+import { paintFrame, describeFrame } from "./frame.js";
 import "./review.css";
 import { scenario, scenarios, locations, timeOf } from "./scenarios.js";
 import { feed, mapFrame, examples } from "./review.js";
 import "./style.css";
 import "./memory.css";
+import "./review-frame.css";
 import { recall, context, briefing } from "./memory.js";
 import { paintMemory, inspect } from "./watch.js";
 import { db, persist, forget, recallSaved } from "./storage.js";
@@ -83,7 +85,8 @@ let run,
 let history = [],
   reader,
   chatRequest = 0;
-let visualQuery;
+let visualQuery,
+  followAnalysis = false;
 function resetImageQuestion() {
   visualQuery?.abort();
   visualQuery = null;
@@ -104,6 +107,8 @@ async function startReader(mode) {
   $("stopRead").hidden = false;
   $("readFrames").hidden = true;
   $("readState").textContent = "Starting local model…";
+  $("status").textContent = "Reading frames";
+  draw();
   try {
     await inspect(
       video.src,
@@ -117,7 +122,17 @@ async function startReader(mode) {
         const data = { note, reader: "SmolVLM" };
         Object.assign(a.frames[id - 1], data);
         Object.assign(run.raw[id - 1], data);
-        if (id === current?.id || mode === "current" || id % 8 === 0) render();
+        if (followAnalysis && video.paused && !$("review").hidden) {
+          video.currentTime = a.frames[id - 1].t + 0.0001;
+          draw();
+        }
+        if (id === 1 || mode === "current" || id % 8 === 0) render();
+        else if (id === current?.id) draw();
+        $("coverage").textContent =
+          run.raw.filter((r) => r.note).length +
+          " / " +
+          a.frames.length +
+          " AI notes";
       },
     );
     if (controller === reader)
@@ -140,8 +155,6 @@ $("stopRead").onclick = () => {
   render();
   $("readState").textContent = "Stopped. Completed notes retained.";
 };
-$("askQuick").onclick = () => $("ask").click();
-$("askMemory").onclick = () => $("ask").click();
 const notify = (t) => {
   clearTimeout(toastTimer);
   $("toast").textContent = t;
@@ -174,7 +187,22 @@ function setRun(data) {
   for (const id of ["boxes", "edit", "settings", "speed", "video", "overlay"])
     $(id).hidden = !!data.sim;
   $("map").hidden = !data.sim;
+  followAnalysis = !!data.autoRead && !!worker;
   $("sample").value = data.clip || "";
+  document.querySelector(".tools").open = false;
+  $("name").hidden = !!data.clip;
+  $("frameTitle").textContent = data.sim
+    ? "Patrol observation"
+    : "Reading video";
+  $("frameModel").hidden =
+    $("contextLines").hidden =
+    $("coverageRow").hidden =
+      !!data.sim;
+  $("frameReview").classList.remove("triggered");
+  $("telemetryDetails").hidden = !data.sim && !data.telemetry?.length;
+  $("telemetryDetails").open = !!data.sim;
+  current = null;
+  if (!data.sim) paintFrame(null, null, false);
   $("caption").textContent = "";
   $("indexHint").textContent = data.sim
     ? "Time filters use seconds after midnight. Search a local time, place or activity below."
@@ -323,6 +351,7 @@ $("sample").onchange = (e) =>
   );
 $("timelineFilter").onchange = () => feed(a);
 function jump(id) {
+  followAnalysis = false;
   const f = a.frames[id - 1];
   if (!f) return;
   document.querySelectorAll("dialog[open]").forEach((d) => d.close());
@@ -405,9 +434,11 @@ function draw() {
       ctx.fillStyle = "#0d3030";
       ctx.fillText(label, left + 4, top + 12);
     }
-  $("caption").textContent = shown
-    ? (f.note ? f.reader + " · " + f.note + "  " : "") + f.description
-    : "Waiting for indexed evidence…";
+  paintFrame(
+    shown ? f : null,
+    shown ? a.frames[f.id - 2] : null,
+    reader || (worker && run.autoRead),
+  );
   const r = shown && f.telemetry;
   $("readings").innerHTML =
     stat("Altitude", r ? r.alt + " m" : "—") +
@@ -485,10 +516,6 @@ function panel() {
 }
 function render() {
   paintMemory(a, run, !!worker);
-  $("askQuick").hidden = !!run.sim || !!worker;
-  $("askQuick").textContent = run.raw.some((f) => f.note)
-    ? "Ask about the visual evidence ↗"
-    : "Ask about detections ↗";
   feed(a);
   for (const id of ["sample", "scenario", "simulate", "rerun"])
     $(id).disabled = !!worker;
@@ -497,9 +524,11 @@ function render() {
   document.querySelector("[data-view=library]").disabled = !!worker;
   $("status").textContent = worker
     ? "Analyzing"
-    : run.partial
-      ? "Partial index"
-      : "Indexed";
+    : reader
+      ? "Reading frames"
+      : run.partial
+        ? "Partial index"
+        : "Indexed";
   for (const id of ["export", "upload", "ask", "save"])
     $(id).disabled = !!worker || !a.frames.length;
   $("save").hidden = !!run.sim;
@@ -630,6 +659,7 @@ $("ruleForm").onsubmit = (e) => {
   apply();
 };
 $("play").onclick = () => {
+  followAnalysis = false;
   if (run.sim) return playSim();
   if (video.paused)
     video.play().catch(() => notify("Cannot play this video. Try H.264 MP4."));
@@ -655,6 +685,7 @@ video.onloadedmetadata = () => {
 video.onseeked = video.ontimeupdate = draw;
 new ResizeObserver(draw).observe(canvas);
 $("seek").oninput = (e) => {
+  followAnalysis = false;
   if (run.sim) {
     pauseSim();
     simId = Math.round(+e.target.value) + 1;
@@ -736,6 +767,7 @@ $("importForm").onsubmit = async (e) => {
 };
 $("rerun").onclick = async () => {
   const original = run;
+  document.querySelector(".tools").open = false;
   $("rerun").disabled = true;
   try {
     const response = await fetch("./" + original.clip + ".mp4");
@@ -784,6 +816,11 @@ async function analyze(blob, csv, ground, preset = {}) {
       if (data.done) return finish();
       if (data.frame) {
         const n = a.alerts.length;
+        const cached = preset.clip && preset.raw[data.frame.id - 1];
+        if (cached?.note && Math.abs(cached.t - data.frame.t) < 0.001) {
+          data.frame.note = cached.note;
+          data.frame.reader = cached.reader + " · cached";
+        }
         run.raw.push(data.frame);
         let f;
         try {
@@ -794,7 +831,12 @@ async function analyze(blob, csv, ground, preset = {}) {
         }
         progress.value = f.id;
         $("state").textContent =
-          f.id + " / " + progress.max + " frames · " + clock(f.t);
+          (run.autoRead ? "Step 1 of 2 · Tracking · " : "Tracking · ") +
+          f.id +
+          " / " +
+          progress.max +
+          " frames · " +
+          clock(f.t);
         if (n < a.alerts.length)
           notify(a.alerts.at(-1).title + " · " + clock(f.t));
         if (f.id === 1 || f.id % 10 === 0 || n < a.alerts.length) render();
@@ -870,7 +912,7 @@ function filter() {
   const term = $("find").value.trim().toLowerCase();
   if (term)
     rows = rows.filter((f) =>
-      [f.description, f.note].join(" ").toLowerCase().includes(term),
+      [f.description, describeFrame(f)].join(" ").toLowerCase().includes(term),
     );
   $("total").textContent = rows.length + " frames · Page " + (page + 1);
   $("results").innerHTML =
@@ -885,7 +927,7 @@ function filter() {
           "</b><time>" +
           when(f.t) +
           "</time><span>" +
-          (f.note ? escapeText(f.note) + " · " : "") +
+          (f.analysis ? escapeText(describeFrame(f)) + " · " : "") +
           (run.sim
             ? f.description
             : f.boxes
@@ -964,7 +1006,7 @@ $("csv").onclick = () =>
             b.kind,
             b.color,
             b.score,
-            f.description.replaceAll(",", " /"),
+            '"' + describeFrame(f).replaceAll('"', '""') + '"',
           ].join(","),
         ),
       ),
@@ -972,6 +1014,7 @@ $("csv").onclick = () =>
     "text/csv",
   );
 $("ask").onclick = () => {
+  followAnalysis = false;
   pauseSim();
   video.pause();
   if (!$("chat").open) $("chat").showModal();
@@ -979,16 +1022,12 @@ $("ask").onclick = () => {
   $("question").focus();
 };
 for (const q of [
-  "What objects were in the video?",
+  "Explain this frame",
   "When were the most cars visible?",
   "What triggered alerts?",
-  "What was the lowest battery?",
-  "What should I review first?",
-  "How many entries were there?",
-  "What happened in sequence?",
+  "What objects were in the video?",
   "What were they holding?",
   "What happened before that?",
-  "Where did the models disagree?",
 ]) {
   const b = document.createElement("button");
   b.textContent = q;
@@ -1015,7 +1054,17 @@ function showConversation() {
 }
 $("askForm").onsubmit = async (e) => {
   e.preventDefault();
-  const question = $("question").value.trim();
+  let question = $("question").value.trim();
+  if (
+    current &&
+    !run.sim &&
+    !$("across").checked &&
+    /\b(this frame|current frame|right now)\b/i.test(question)
+  )
+    question = question.replace(
+      /\b(this frame|current frame|right now)\b/gi,
+      "frame " + current.id,
+    );
   if (!question || !a.frames.length) return;
   if ($("askForm").querySelector("button").disabled) return;
   const request = ++chatRequest;
@@ -1251,3 +1300,21 @@ $("incidentReport").onclick = () =>
     ].join("\n\n"),
     "text/plain",
   );
+
+document.addEventListener("keydown", (e) => {
+  if (
+    run?.sim ||
+    !current ||
+    !["ArrowLeft", "ArrowRight"].includes(e.key) ||
+    $("review").hidden ||
+    e.target.closest("input,select,textarea,dialog") ||
+    document.querySelector("dialog[open]")
+  )
+    return;
+  e.preventDefault();
+  jump(current.id + (e.key === "ArrowRight" ? 1 : -1));
+});
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".tools"))
+    document.querySelector(".tools").open = false;
+});

@@ -50,7 +50,7 @@ def callout(y,key,body):
 def photo(name,y,height):
     p.drawImage('tmp/'+name+'.png',44,860-y-height,width=532,height=height,mask='auto',preserveAspectRatio=True)
 
-page(1,'Which moments need a second look?','AeroWatch helps a property owner review a patrol by opening the few frames that explain an event. Each warning includes a reason, time, severity and suggested action.')
+page(1,'Which moments need a second look?','AeroWatch helps a property owner review a patrol by opening the few frames that explain an event. Step from frame 41 to 42 to see the four-second threshold trigger a review. Each frame compares the current observation with the last one.')
 photo('review',152,353)
 callout(518,'VIDEO SUMMARY    /    RESIDENTIAL GATE','Two people are visible together as a yellow item is held near the gate, and the four-second watch rule produces alerts at 5.125 and 7.125 seconds.')
 line(44,628,'Three acceptance checks',16,True)
@@ -102,7 +102,7 @@ for i,row in enumerate([['40%','12','0','100%','100%','10 s'],['50%','12','0','1
 y=section(375,'Why the sidewalk preset uses 50%','At 60% the person track broke after 8.125 seconds and restarted at 8.875 seconds. The 0.75-second gap exceeded the tracker limit. At 50% the track survived and the warning linked to frame 81. The table measures binary presence in one region. Dwell uses all 120 frames. These correlated samples cannot estimate accuracy on other sites.')
 y=section(y,'Detector selection','EfficientDet Lite missed overhead cars. A general YOLO11n model returned bottle labels on one parking frame. The VisDrone model found six cars in the opening frame. This qualitative comparison informed the choice. It does not establish general superiority.')
 y=section(y,'Decoder reliability and throughput','Two 720p encodings stalled near completion. Closing output frames while the decoder drained let both clips finish. Four local Chrome runs took 24.8–26.1 seconds each for 120 frames, about 4.6–4.8 frames per second including startup. Warnings appear during analysis. Playback speed can exceed analysis speed.')
-section(y,'Regression checks','29 automated tests cover timing, duplicate suppression, GPS, alerts, evidence links and sample indexes. Browser tests cover six real recordings, simulation, mobile layout, invalid imports, video inference, CSV, local storage and deletion.')
+section(y,'Regression checks','31 automated tests cover timing, duplicate suppression, GPS, alerts, evidence links and sample indexes. Browser tests cover six real recordings, simulation, mobile layout, invalid imports, video inference, CSV, local storage and deletion.')
 p.showPage()
 
 page(5,'What did they carry at the gate?','The detector counted people and missed the object in their hands. A visual model added detail, but its descriptions changed from one frame to the next.')
@@ -114,7 +114,7 @@ p.showPage()
 
 page(6,'Engineering decisions and limits','The main design question was how to keep the answer verifiable when both the detector and the language model can make mistakes.')
 y=section(182,'AI-assisted iteration','The initial request asked for staged delivery, tests and an interface. Codex helped implement caption parsing, alert rules, frame indexing and browser checks. The first demo only replayed captions. A request for real footage led to the worker pipeline. Both modes were retained so rare safety events can be reproduced without staging them.')
-y=section(y,'Which model sees the image?','The gate example has a cached Qwen3-VL note for every frame. Five other clips use one image per second plus the final frame. SmolVLM 256M can read uploaded images locally at either cadence or answer a question about a selected frame. Its first download is about 215 MB. Reading every image is slow, so rule checks run first.')
+y=section(y,'Which model sees the image?','Qwen3-VL produced notes for 1,029 frames. The residential gate used separate images. The five other examples also used numbered sheets of up to twelve frames, trading detail for speed. For uploads, tracking and rules run first. SmolVLM then reads each image locally by default after a 215 MB download.')
 y=section(y,'Why the language model has limited authority','An early language model invented an airport destination. The main answer now uses the frame index, track calculations and ranked caption matches. Optional Qwen2.5 drafts receive recent questions and retrieved observations. Missing or unknown citations suppress a draft. A valid frame number cannot guarantee a correct sentence. Check the linked image.')
 y=section(y,'Scaling to continuous dock operation','Ten docks at 10 fps produce 100 frames per second. At the observed browser throughput this would require roughly 22 equivalent workers before redundancy or headroom. A production trial should benchmark GPU batches, preserve per-drone ordering and measure alert latency, dropped frames and queue depth. Keep telemetry checks independent of image inference.')
 y=section(y,'Next validation','Calibrate camera motion and ground zones, label day and night clips and measure false alarms per hour. Add authenticated ingestion, encrypted retention, tenant isolation and delivery acknowledgements. The current app reviews short recordings and simulated streams.')
