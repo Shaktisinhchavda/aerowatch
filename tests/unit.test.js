@@ -54,7 +54,8 @@ test("flight readings expire, do not look ahead, deduplicate and re-arm", () => 
   assert.equal(add(a, 9.1).telemetry, null);
   add(a, 10);
   add(a, 11);
-  assert.equal(a.alerts.length, 3);
+  assert.equal(a.alerts.length, 4);
+  assert.equal(a.alerts[2].title, "Telemetry lost");
 });
 test("dwell alert fires once and long gaps break continuity", () => {
   const a = new Analyst({ zone, dwell: 1 });
@@ -131,3 +132,78 @@ test("analyst gives evidence for first, peak and last", () => {
 
 test("summary overrides generic flight wording", () =>
   assert.equal(answer(sample, "Summarize the flight.").tool, "Patrol summary"));
+
+import { scenario } from "../src/scenarios.js";
+function play(name) {
+  const sample = scenario(name),
+    a = new Analyst(sample);
+  sample.raw.forEach((f) => a.ingest(f));
+  return a;
+}
+test("midnight alert on third sample with no repeats", () => {
+  const a = play("Midnight gate");
+  assert.deepEqual(
+    a.alerts.map((x) => x.time),
+    ["00:01:00"],
+  );
+  assert.match(answer(a, "what should I review?").text, /access permissions/);
+});
+test("separate sorties and duplicate entry evidence", () => {
+  const a = play("Daily patrol");
+  assert.deepEqual(answer(a, "How often did the truck enter?").refs, [5, 9]);
+  assert.match(answer(a, "What happened at the garage?").text, /12:00:00/);
+  assert.deepEqual(
+    a.entries.map((x) => x.time),
+    ["08:14:00", "11:58:00"],
+  );
+});
+test("routine activity never triggers an alert", () =>
+  assert.equal(play("Normal patrol").alerts.length, 0));
+test("battery escalates once and resets on landing", () =>
+  assert.deepEqual(
+    play("Battery emergency").alerts.map((r) => r.title),
+    ["Low battery", "Critical battery"],
+  ));
+test("restricted access and telemetry gap each notify once", () => {
+  assert.equal(play("Restricted area").alerts.length, 1);
+  assert.equal(play("Lost telemetry").alerts.length, 1);
+});
+test("entry and exit link to a single track", () => {
+  const a = new Analyst({ zone, restricted: true });
+  add(a, 0, [box(0.07)]);
+  add(a, 0.1, [box(0.11)]);
+  add(a, 0.2, [box(0.07)]);
+  assert.deepEqual(
+    a.events.map((e) => e.action),
+    ["entered", "exited"],
+  );
+  assert.match(answer(a, "History of track 1").text, /exited/);
+  assert.equal(a.alerts.length, 1);
+});
+
+test("GPS boundary is optional and deduplicated", () => {
+  const a = new Analyst({
+    telemetry: [
+      { lat: 37, lon: 0, t: 0, bat: 80, alt: 12 },
+      { lat: 37.001, lon: 0, t: 1, bat: 79, alt: 12 },
+    ],
+    radius: 50,
+  });
+  for (const t of [0, 1, 2]) add(a, t, []);
+  assert.deepEqual(
+    a.alerts.map((r) => r.title),
+    ["Flight boundary"],
+  );
+});
+test("confidence changes continuity on real footage", () => {
+  for (const threshold of [0.5, 0.6]) {
+    const a = new Analyst({ threshold, zone: [0.45, 0.46, 0.52, 0.63] });
+    JSON.parse(readFileSync("public/sidewalk.json")).forEach((f) =>
+      a.ingest(f),
+    );
+    assert.deepEqual(
+      a.alerts.map((r) => r.id),
+      threshold === 0.5 ? [81] : [],
+    );
+  }
+});

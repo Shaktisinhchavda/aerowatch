@@ -27,6 +27,16 @@
     </header>
     <main class="wrap">
       <section id="review">
+        <div id="launch">
+          <span class="eyebrow">FLIGHT</span
+          ><select aria-label="Choose demonstration" id="sample">
+            <option value="" disabled>Choose real footage</option>
+            <option value="lot">North parking lot</option>
+            <option value="sidewalk">Sidewalk presence</option>
+            <option value="gate">Toll gate crossings</option></select
+          ><button id="simulate">Run simulation</button
+          ><select aria-label="Simulation scenario" id="scenario"></select>
+        </div>
         <div class="heading">
           <div>
             <div class="eyebrow" id="source">
@@ -47,8 +57,9 @@
           <div>
             <article class="player">
               <div id="stage">
-                <video id="video" muted playsinline preload="auto"></video
-                ><canvas id="overlay"></canvas><span id="frameNo"></span
+                <video id="video" muted playsinline preload="auto"></video>
+                <div id="map" hidden></div>
+                <canvas id="overlay"></canvas><span id="frameNo"></span
                 ><span id="live"></span>
               </div>
               <div class="timeline">
@@ -86,6 +97,7 @@
                 </button>
               </div>
             </article>
+            <div id="caption"></div>
             <article class="flight">
               <div class="bar">
                 <h3><i data-lucide="radio"></i>Flight telemetry</h3>
@@ -127,6 +139,19 @@
             </button>
           </div>
         </article>
+        <article class="brief">
+          <div class="bar">
+            <h2>Activity timeline</h2>
+            <button id="incidentReport">Export brief</button
+            ><select id="timelineFilter" aria-label="Filter events">
+              <option value="">All activity</option>
+              <option value="alert">Incidents</option>
+              <option value="entered">Entries</option>
+              <option value="exited">Exits</option>
+            </select>
+          </div>
+          <div id="timeline"></div>
+        </article>
         <p id="notice"></p>
       </section>
       <section id="evidence" hidden>
@@ -138,7 +163,14 @@
           <button id="csv">Download CSV</button>
         </div>
         <article>
+          <div class="empty" id="indexHint"></div>
           <form id="filters">
+            <label
+              >Scene or activity<input
+                id="find"
+                type="search"
+                placeholder="e.g. garage"
+            /></label>
             <label
               >Object<select id="kind">
                 <option value="">All objects</option>
@@ -183,6 +215,15 @@
           Saved videos, indexes and telemetry stay in this browser until deleted
           or browser storage is cleared.
         </p>
+        <article class="history">
+          <div class="bar"><h3>Search saved flights</h3></div>
+          <form id="historyForm">
+            <select id="historyKind" aria-label="Saved object"></select
+            ><select id="historyColor" aria-label="Saved color"></select
+            ><button>Find sightings</button>
+          </form>
+          <div id="prior"></div>
+        </article>
         <article id="saved"></article>
       </section>
       <footer>
@@ -238,6 +279,14 @@
         </div>
         <div class="body">
           <label
+            >Flight radius from first GPS reading (m, optional)<input
+              type="number"
+              min="1"
+              id="radius" /></label
+          ><label class="check"
+            ><input type="checkbox" id="restricted" />Alert when a person
+            crosses into this zone</label
+          ><label
             >Minimum detector confidence (%)<input
               id="threshold"
               type="number"

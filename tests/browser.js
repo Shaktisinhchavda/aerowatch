@@ -125,15 +125,18 @@ try {
     await page.reload();
     await wait("#items .event");
     await click("[data-view=library]");
-    await wait("#saved .saved:nth-child(2)");
-    await click("#saved .saved:nth-child(2) button:first-child");
+    await wait("#saved .saved:nth-child(4)");
+    await click("#historyForm button");
+    await wait("#prior button");
+    assert.match(await page.innerText("#prior"), /frames/);
+    await click("#saved .saved:nth-child(4) button:first-child");
     await wait("#items .event");
     assert.match(await page.innerText("#items"), /Low battery/);
     await click("[data-view=library]");
     page.once("dialog", (dialog) => dialog.accept());
-    await click("#saved .saved:nth-child(2) button:last-child");
+    await click("#saved .saved:nth-child(4) button:last-child");
     await page.waitForFunction(
-      () => document.querySelectorAll(".saved").length === 1,
+      () => document.querySelectorAll(".saved").length === 3,
     );
     console.log(
       "PASS H.264 decode, inference, telemetry, local persistence, delete",

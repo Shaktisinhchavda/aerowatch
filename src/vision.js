@@ -90,7 +90,22 @@ async function processVideo(blob) {
         }),
       );
     }
-    await decoder.flush();
+    // Some hardware decoders wait for outstanding surfaces before resolving flush.
+    // Consume and close output while draining, including delayed B-frames.
+    let drained = false;
+    const flushing = decoder
+      .flush()
+      .catch((e) => {
+        problem = e;
+      })
+      .finally(() => {
+        drained = true;
+      });
+    while (!drained && !problem) {
+      if (queue.length) await processNext();
+      else await pause();
+    }
+    await flushing;
     while (queue.length) await processNext();
     if (problem) throw problem;
     if (count !== samples.length) throw Error("Some frames failed to decode.");

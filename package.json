@@ -8,7 +8,9 @@
     "build": "vite build --base=./",
     "e2e": "node tests/browser.js",
     "predev": "node tools/build-worker.js",
-    "prebuild": "node tools/build-worker.js"
+    "prebuild": "node tools/build-worker.js",
+    "scenarios": "node tests/scenarios.js",
+    "evaluate": "node tools/evaluate.js"
   },
   "author": "Shaktisinhchavda",
   "type": "module",

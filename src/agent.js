@@ -1,3 +1,4 @@
+import { observe, advice, describe, timeOf } from "./scenarios.js";
 import { iou } from "./boxes.js";
 export const kinds = [
   "person",
@@ -52,6 +53,8 @@ export function inside([x, y, w, h], [l, t, r, b]) {
 }
 export class Analyst {
   frames = [];
+  events = [];
+  active = [];
   tracks = [];
   alerts = [];
   entries = [];
@@ -59,17 +62,25 @@ export class Analyst {
   low = false;
   high = false;
   constructor({
+    overview,
+    sim = false,
+    radius = 0,
+    restricted = false,
     telemetry = [],
     zone = null,
     dwell = 10,
     threshold = 0.6,
   } = {}) {
+    this.overview = overview;
+    this.radius = radius;
+    this.sim = sim;
+    this.restricted = restricted;
     this.threshold = threshold;
     this.telemetry = telemetry;
     this.zone = zone;
     this.dwell = dwell;
   }
-  ingest({ t, boxes, id }) {
+  ingest({ t, boxes, id, caption, time, place }) {
     if (
       !Number.isFinite(t) ||
       t < 0 ||
@@ -80,12 +91,71 @@ export class Analyst {
     while (this.telemetry[this.cursor + 1]?.t <= t) this.cursor++;
     const reading = this.telemetry[this.cursor];
     const telemetry = reading && t - reading.t <= 5 ? reading : null;
-    const frame = { id, t, boxes: [], telemetry };
+    const frame = {
+      id,
+      t,
+      boxes: [],
+      telemetry,
+      caption,
+      time,
+      place,
+      changes: [],
+    };
     const alert = (title, detail, type, track) =>
-      this.alerts.push({ title, detail, type, t, id, track });
+      this.alerts.push({
+        title,
+        detail,
+        type,
+        t,
+        id,
+        track,
+        place,
+        time,
+        severity: advice[title][0],
+        recommendation: advice[title][1],
+      });
+    if (reading && !telemetry && !this.lost)
+      alert(
+        "Telemetry lost",
+        "No fresh sample for more than five seconds.",
+        "flight",
+      );
+    this.lost = !!reading && !telemetry;
+    const critical = telemetry && telemetry.bat <= 10 && telemetry.alt > 0;
+    if (critical && !this.critical)
+      alert(
+        "Critical battery",
+        telemetry.bat + "% remaining in flight.",
+        "flight",
+      );
+    if (telemetry) this.critical = critical;
     if (telemetry) {
+      if (this.radius) {
+        const { lat, lon } = this.telemetry[0],
+          rad = Math.PI / 180;
+        const distance =
+          12742000 *
+          Math.asin(
+            Math.min(
+              1,
+              Math.sqrt(
+                Math.sin(((telemetry.lat - lat) * rad) / 2) ** 2 +
+                  Math.cos(lat * rad) *
+                    Math.cos(telemetry.lat * rad) *
+                    Math.sin(((telemetry.lon - lon) * rad) / 2) ** 2,
+              ),
+            ),
+          );
+        if (distance > this.radius && !this.outside)
+          alert(
+            "Flight boundary",
+            Math.round(distance) + " m from the initial GPS reading.",
+            "flight",
+          );
+        this.outside = distance > this.radius;
+      }
       const low = telemetry.bat <= 20 && telemetry.alt > 0;
-      if (low && !this.low)
+      if (low && !this.low && !critical)
         alert(
           "Low battery",
           telemetry.bat +
@@ -103,7 +173,9 @@ export class Analyst {
         );
       this.high = telemetry.alt > 100;
     }
-    const available = new Set(this.tracks.filter((a) => t - a.end <= 0.5));
+    if (this.sim) observe(this, frame, alert);
+    this.active = this.active.filter((a) => t - a.end <= 0.5);
+    const available = new Set(this.active);
     for (const b of boxes) {
       if (b.score < this.threshold) continue;
       let match,
@@ -126,11 +198,32 @@ export class Analyst {
           peak: 0,
         };
         this.tracks.push(match);
+        this.active.push(match);
       }
       available.delete(match);
+      if (this.zone && match.hits > 0 && !!inZone !== match.inZone) {
+        const event = {
+          id,
+          t,
+          track: match.track,
+          kind: b.kind,
+          action: inZone ? "entered" : "exited",
+          color: b.color,
+        };
+        this.events.push(event);
+        frame.changes.push(b.kind + " #" + match.track + " " + event.action);
+        if (inZone) {
+          this.entries.push(event);
+          if (this.restricted && b.kind === "person")
+            alert(
+              "Zone intrusion",
+              "A person crossed into the marked area. Check camera motion.",
+              "zone",
+              match.track,
+            );
+        }
+      }
       if (inZone) {
-        if (match.inZone === false)
-          this.entries.push({ id, t, track: match.track, kind: b.kind });
         match.since ??= t;
         if (!match.warned && t - match.since >= this.dwell && match.hits >= 2) {
           alert(
@@ -160,8 +253,9 @@ export class Analyst {
         hits: match.hits + 1,
         peak: Math.max(match.peak, b.score),
       });
-      frame.boxes.push({ ...b, track: match.track });
+      frame.boxes.push({ ...b, track: match.track, inZone: !!inZone });
     }
+    frame.description = describe(this, frame);
     this.frames.push(frame);
     return frame;
   }
@@ -195,6 +289,20 @@ export function peak(frames, predicate = () => true) {
   return { best, frame };
 }
 export function summary(a) {
+  if (a.sim) {
+    const issues = [...new Set(a.alerts.map((x) => x.title.toLowerCase()))];
+    return (
+      "Across " +
+      a.frames.length +
+      " samples, the patrol recorded " +
+      a.entries.length +
+      " truck " +
+      (a.entries.length === 1 ? "entry" : "entries") +
+      " and " +
+      (list(issues) || "no warnings") +
+      "."
+    );
+  }
   const { best } = peak(a.frames);
   const stable = [
     ...new Set(a.tracks.filter((t) => t.hits >= 3).map((t) => t.kind)),
@@ -206,13 +314,14 @@ export function summary(a) {
     flight && flight + " flight " + (flight === 1 ? "warning" : "warnings"),
   ].filter(Boolean);
   return (
-    (best
-      ? "The camera captured " +
-        (stable.length ? list(stable) + " activity" : "brief sightings") +
-        " with up to " +
-        best +
-        " objects in one frame"
-      : "No objects passed the confidence threshold") +
+    (a.overview ||
+      (best
+        ? "The camera captured " +
+          (stable.length ? list(stable) + " activity" : "brief sightings") +
+          " with up to " +
+          best +
+          " objects in one frame"
+        : "No objects passed the confidence threshold")) +
     ", and the analyst logged " +
     (list(details) || "no alerts") +
     "."
@@ -220,6 +329,7 @@ export function summary(a) {
 }
 export function answer(a, question, previousKind) {
   const q = question.toLowerCase();
+  const when = (t) => timeOf(a, t) || clock(t);
   const response = (text, frames = [], tool = "Object search") => ({
     text,
     tool,
@@ -236,18 +346,95 @@ export function answer(a, question, previousKind) {
   const color = ["red", "white", "dark", "blue", "gray"].find((c) =>
     q.split(/\W+/).includes(c),
   );
-  const stamp = q.match(/\b(\d{1,2}):(\d{2})(?:\.(\d+))?/);
+  const stamp = a.sim
+    ? q.match(/\b(\d{1,2}):(\d{2})(?::(\d{2}))?/)
+    : q.match(/\b(\d{1,2}):(\d{2})(?:\.(\d+))?/);
   const at = stamp
-    ? Number(stamp[1]) * 60 +
-      Number(stamp[2]) +
-      Number("0." + (stamp[3] || "0"))
+    ? a.sim
+      ? Number(stamp[1]) * 3600 + Number(stamp[2]) * 60 + Number(stamp[3] || 0)
+      : Number(stamp[1]) * 60 +
+        Number(stamp[2]) +
+        Number("0." + (stamp[3] || "0"))
     : null;
+  if (
+    a.sim &&
+    (kind === "truck" || /truck|ford|pickup|f150/.test(q)) &&
+    /enter|visit|twice|often|repeat/.test(q)
+  )
+    return response(
+      a.entries.length +
+        " matching blue Ford F150 entries" +
+        (a.entries.length ? " at " + list(a.entries.map((r) => r.time)) : "") +
+        ". The descriptions cannot prove identity.",
+      a.entries,
+      "Entry history",
+    );
+  const track = q.match(/track\s*#?(\d+)/)?.[1];
+  if (track) {
+    const tr = a.tracks[+track - 1];
+    if (!tr) return response("No such track.");
+    const ev = a.events.filter((e) => e.track === tr.track);
+    return response(
+      tr.kind +
+        " #" +
+        tr.track +
+        " observed in " +
+        tr.hits +
+        " frames between " +
+        when(tr.start) +
+        " and " +
+        when(tr.end) +
+        ". " +
+        ev.map((e) => e.action + " at " + when(e.t)).join(", "),
+      [a.frames[tr.first - 1], ...ev, a.frames[tr.last - 1]],
+      "Track history",
+    );
+  }
+  if (/recommend|what should|priority|respond/.test(q)) {
+    const ranks = ["Critical", "High", "Review"];
+    const alerts = a.alerts
+      .slice()
+      .sort((x, y) => ranks.indexOf(x.severity) - ranks.indexOf(y.severity));
+    return response(
+      alerts.length
+        ? alerts
+            .slice(0, 3)
+            .map((r) => r.title + " at " + when(r.t) + ". " + r.recommendation)
+            .join(" ")
+        : "No review alerts in this index.",
+      alerts,
+      "Recommended actions",
+    );
+  }
+  if (
+    a.sim &&
+    /garage|main gate|storage|midnight/.test(q) &&
+    !/alert|warn/.test(q)
+  ) {
+    const rows = a.frames.filter(
+      (f) =>
+        (q.includes("midnight")
+          ? f.t < 3600
+          : q.includes(f.place.toLowerCase())) &&
+        (!kind || f.boxes.some((b) => b.kind === kind)),
+    );
+    return response(
+      rows
+        .slice(0, 5)
+        .map((f) => f.description)
+        .join(" / ") || "No matching frames.",
+      rows,
+      "Property history",
+    );
+  }
   const id = q.match(/frame\s*#?(\d+)/)?.[1];
   const f = id
     ? a.frames[+id - 1]
     : at !== null
       ? a.frames.findLast((row) => row.t <= at)
       : null;
+  if (a.sim && stamp && f?.t !== at)
+    return response("No sample at that exact property time.");
   if ((id || stamp) && (!f || at > a.frames.at(-1).t + 0.1))
     return response("That time or frame is outside the index.");
   if (
@@ -264,9 +451,26 @@ export function answer(a, question, previousKind) {
       [],
       "Model limits",
     );
+  if (/exit|leav/.test(q)) {
+    const out = a.events.filter(
+      (r) =>
+        ["exited", "exiting", "leaves"].includes(r.action) &&
+        (!kind || r.kind === kind),
+    );
+    return response(
+      out.length
+        ? out.length +
+            " exits observed at " +
+            list(out.slice(0, 5).map((r) => when(r.t))) +
+            "."
+        : "No observed exits.",
+      out,
+      "Exit history",
+    );
+  }
   if (/summar|recap|overview/.test(q))
     return response(summary(a), a.alerts, "Patrol summary");
-  if (/alert|risk|warn|incident|loiter|flag/.test(q)) {
+  if (/alert|risk|warn|incident|loiter|flag|danger/.test(q)) {
     const rows = a.alerts.filter(
       (r) =>
         (!q.includes("loiter") || r.title.includes("Person")) &&
@@ -277,7 +481,16 @@ export function answer(a, question, previousKind) {
       rows.length
         ? rows
             .slice(0, 5)
-            .map((r) => r.title + " at " + clock(r.t) + ". " + r.detail)
+            .map(
+              (r) =>
+                r.title +
+                " at " +
+                when(r.t) +
+                ". " +
+                r.detail +
+                " " +
+                r.recommendation,
+            )
             .join(" ")
         : "No matching alerts were recorded.",
       rows,
@@ -301,11 +514,11 @@ export function answer(a, question, previousKind) {
       "Minimum battery " +
         low.telemetry.bat +
         "% at " +
-        clock(low.t) +
+        when(low.t) +
         ", peak altitude " +
         high.telemetry.alt +
         " m at " +
-        clock(high.t) +
+        when(high.t) +
         "." +
         (f
           ? " Position " + f.telemetry.lat + ", " + f.telemetry.lon + "."
@@ -328,9 +541,10 @@ export function answer(a, question, previousKind) {
     );
   }
 
+  if (f && a.sim) return response(f.description, [f], "Frame inspection");
   if (f && !kind && !color)
     return response(
-      clock(f.t) +
+      when(f.t) +
         " · " +
         (f.boxes.map((b) => b.kind + " #" + b.track).join(", ") ||
           "No detections") +
@@ -372,11 +586,11 @@ export function answer(a, question, previousKind) {
         " frames. Peak simultaneous count was " +
         best +
         " at " +
-        clock(frame.t) +
+        when(frame.t) +
         ". First seen " +
-        clock(rows[0].t) +
+        when(rows[0].t) +
         ", last seen " +
-        clock(rows.at(-1).t) +
+        when(rows.at(-1).t) +
         "." +
         (brief.length ? " Brief labels to verify: " + list(brief) + "." : ""),
       [rows[0], frame, rows.at(-1)],

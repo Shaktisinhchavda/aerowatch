@@ -1,3 +1,6 @@
+import "./review.css";
+import { scenario, scenarios, locations, timeOf } from "./scenarios.js";
+import { feed, mapFrame, examples } from "./review.js";
 import "./style.css";
 import { openDB } from "idb";
 import {
@@ -89,6 +92,7 @@ const notify = (t) => {
 const btn = (id, text) =>
   '<button data-frame="' + id + '">' + text + "</button>";
 function view(key) {
+  if (key !== "review") pauseSim();
   if (!a && key !== "library") return;
   for (const id of ["review", "evidence", "library"]) $(id).hidden = key !== id;
   document
@@ -106,6 +110,19 @@ function view(key) {
 }
 let lastSubject;
 function setRun(data) {
+  pauseSim();
+  simId = 1;
+  for (const id of ["boxes", "edit", "settings", "speed", "video", "overlay"])
+    $(id).hidden = !!data.sim;
+  $("map").hidden = !data.sim;
+  $("sample").value = data.clip || "";
+  $("caption").textContent = "";
+  $("indexHint").textContent = data.sim
+    ? "Time filters use seconds after midnight. Search a local time, place or activity below."
+    : "Time filters use seconds from the start of the video.";
+  $("timelineFilter").value = "";
+  $("time").textContent = "";
+
   $("review").inert = false;
   lastSubject = undefined;
   $("askForm").querySelector("button").disabled = false;
@@ -116,10 +133,12 @@ function setRun(data) {
   }
   run = data;
   a = new Analyst(data);
-  run.raw.forEach((f) => a.ingest(f));
+  if (run.sim) a.ingest(run.raw[0]);
+  else run.raw.forEach((f) => a.ingest(f));
   video.pause();
   url = run.blob ? URL.createObjectURL(run.blob) : null;
-  video.src = url || "./lot.mp4";
+  if (run.sim) video.removeAttribute("src");
+  else video.src = url || "./" + run.clip + ".mp4";
   video.load();
   $("name").textContent = run.name;
   $("indexName").textContent = run.name;
@@ -129,15 +148,22 @@ function setRun(data) {
   $("notice").innerHTML = run.demo
     ? 'Real drone footage by <a href="https://www.pexels.com/video/aerial-footage-of-a-parking-lot-5957716/" target="_blank" rel="noopener">Sergey Rudakov via Pexels ↗</a>. Illustrative flight readings and watch zone. The camera rotates, so zone events require review.'
     : "No upload to a server. Save locally to reopen on this device. Check results against the source video.";
-  $("telemetryType").textContent = run.demo
-    ? "Simulated"
-    : run.telemetry.length
-      ? "CSV readings"
-      : "No CSV";
+  if (run.sim) {
+    $("source").textContent = "SIMULATED PROPERTY  /  LOCAL TIME";
+    $("notice").textContent =
+      "Text observations and flight readings are simulated. The diagram shows named locations. Playback compresses the gaps between samples.";
+  } else if (run.clip) $("notice").innerHTML = examples[run.clip].credit;
+  $("telemetryType").textContent =
+    run.demo && run.telemetry.length
+      ? "Simulated"
+      : run.telemetry.length
+        ? "CSV readings"
+        : "No CSV";
   $("reply").replaceChildren();
   $("reason").replaceChildren();
   $("question").value = "";
   $("filters").reset();
+  $("find").placeholder = run.sim ? "Location or action" : "e.g. entered";
   $("llm").checked = false;
   mode = "alerts";
   drawing = false;
@@ -147,29 +173,86 @@ function setRun(data) {
   view("review");
   render();
 }
-async function demo() {
-  const [frames, csv] = await Promise.all([
-    fetch("./lot.json").then((r) => r.json()),
-    fetch("./telemetry.csv").then((r) => r.text()),
-  ]);
-  if (worker) return;
+let simId = 1,
+  simTimer,
+  request = 0;
+const when = (t) => timeOf(a, t) || clock(t);
+async function demo(key = "lot") {
+  pauseSim();
+  const token = ++request;
+  const ex = examples[key];
+  const frames = await fetch("./" + key + ".json").then((r) => r.json());
+  const telemetry =
+    key === "lot"
+      ? parseTelemetry(await fetch("./telemetry.csv").then((r) => r.text()))
+      : [];
+  if (worker || token !== request) return;
   setRun({
-    key: "demo",
-    name: "North parking lot",
+    key,
+    clip: key,
+    name: ex.name,
     raw: frames,
     demo: true,
-    zone: [0.4, 0.42, 0.6, 0.6],
-    threshold: 0.6,
-    dwell: 5,
-    telemetry: parseTelemetry(csv),
+    zone: ex.zone,
+    dwell: ex.dwell,
+    threshold: ex.threshold,
+    telemetry,
+    overview: ex.overview,
   });
+  if (key === "gate") {
+    mode = "logs";
+    panel();
+  }
 }
+function pauseSim() {
+  clearInterval(simTimer);
+  simTimer = null;
+  if (run?.sim) playback();
+}
+function playSim() {
+  if (simTimer) return pauseSim();
+  if (simId === run.raw.length) {
+    a = new Analyst(run);
+    a.ingest(run.raw[0]);
+    simId = 1;
+    render();
+  }
+  simTimer = setInterval(() => {
+    if (simId < run.raw.length) simId++;
+    if (simId > a.frames.length) {
+      const n = a.alerts.length;
+      a.ingest(run.raw[simId - 1]);
+      if (n < a.alerts.length)
+        notify(a.alerts.at(-1).title + " · " + a.alerts.at(-1).time);
+    }
+    if (simId === run.raw.length) pauseSim();
+    render();
+  }, 1300);
+  playback();
+}
+for (const name of Object.keys(scenarios))
+  $("scenario").add(new Option(name, name));
+$("simulate").onclick = () => {
+  ++request;
+  const sample = scenario($("scenario").value);
+  setRun(sample);
+  playSim();
+};
+$("scenario").onchange = () => $("simulate").click();
+$("sample").onchange = (e) =>
+  demo(e.target.value).catch(() =>
+    notify("Could not load the selected flight."),
+  );
+$("timelineFilter").onchange = () => feed(a);
 function jump(id) {
   const f = a.frames[id - 1];
   if (!f) return;
   document.querySelectorAll("dialog[open]").forEach((d) => d.close());
   video.pause();
-  video.currentTime = f.t + 0.0001;
+  if (run.sim) {
+    pauseSim();
+    simId = f.id;
+  } else video.currentTime = f.t + 0.0001;
   view("review");
   draw();
 }
@@ -177,6 +260,16 @@ function stat(label, value) {
   return "<div><small>" + label + "</small><b>" + value + "</b></div>";
 }
 function draw() {
+  if (run?.sim) {
+    current = a.frames[simId - 1];
+    if (!current) return;
+    mapFrame(current, a, stat, run.raw.length);
+    if (mode === "objects" && lastPanel !== simId) {
+      lastPanel = simId;
+      panel();
+    }
+    return;
+  }
   if (!a || !video.videoWidth || $("review").hidden) return;
   const t = video.currentTime,
     duration = video.duration || 0;
@@ -234,6 +327,9 @@ function draw() {
       ctx.fillStyle = "#0d3030";
       ctx.fillText(label, left + 4, top + 12);
     }
+  $("caption").textContent = shown
+    ? f.description
+    : "Waiting for indexed evidence…";
   const r = shown && f.telemetry;
   $("readings").innerHTML =
     stat("Altitude", r ? r.alt + " m" : "—") +
@@ -276,9 +372,9 @@ function panel() {
     content = a.alerts.map((r) =>
       event(
         r.id,
-        r.title,
-        r.detail,
-        clock(r.t).slice(0, 8),
+        r.severity + " · " + r.title,
+        r.detail + " " + r.recommendation,
+        when(r.t).slice(0, 8),
         r.type === "flight" ? "battery-warning" : "scan-line",
       ),
     );
@@ -288,7 +384,7 @@ function panel() {
         current.id,
         b.kind + " #" + b.track,
         b.color ? "Estimated " + b.color : "Detector confidence",
-        Math.round(b.score * 100) + "%",
+        run.sim ? b.action : Math.round(b.score * 100) + "%",
       ),
     );
   if (mode === "logs")
@@ -296,8 +392,8 @@ function panel() {
       event(
         t.first,
         t.kind + " #" + t.track,
-        clock(t.start) + " – " + clock(t.end) + " · " + t.hits + " frames",
-        Math.round(t.peak * 100) + "%",
+        when(t.start) + " – " + when(t.end) + " · " + t.hits + " frames",
+        run.sim ? "Text" : Math.round(t.peak * 100) + "%",
       ),
     );
   $("items").innerHTML =
@@ -310,6 +406,10 @@ function panel() {
   paintIcons();
 }
 function render() {
+  feed(a);
+  for (const id of ["sample", "scenario", "simulate"])
+    $(id).disabled = !!worker;
+  $("incidentReport").disabled = !!worker;
   $("progress").hidden = !worker;
   document.querySelector("[data-view=library]").disabled = !!worker;
   $("status").textContent = worker
@@ -320,12 +420,18 @@ function render() {
   for (const id of ["export", "upload", "ask", "save"])
     $(id).disabled = !!worker || !a.frames.length;
   $("save").hidden = !!run.demo;
+  if (run.sim)
+    $("status").textContent =
+      a.frames.length + "/" + run.raw.length + " samples";
   $("badge").textContent = a.alerts.length;
   $("summary").textContent = summary(a);
   $("counts").innerHTML =
     stat("Frames", a.frames.length) +
     stat("Peak objects", peak(a.frames).best) +
-    stat("Crossings", a.zone ? a.entries.length : "—");
+    stat(
+      run.sim ? "Entries" : "Crossings",
+      a.zone || run.sim ? a.entries.length : "—",
+    );
   $("zoneText").textContent =
     (a.zone
       ? "Amber rectangle · " + a.dwell + " s dwell alert"
@@ -333,6 +439,9 @@ function render() {
     " · " +
     Math.round(a.threshold * 100) +
     "% confidence · Screen coordinates";
+  if (run.sim)
+    $("zoneText").textContent =
+      "Gate dwell ≥ 60 s between 22:00 and 06:00 · Restricted storage · Battery ≤ 20% · Link gap > 5 s";
   $("pins").innerHTML = a.alerts
     .map(
       (r) =>
@@ -341,7 +450,9 @@ function render() {
         '" data-frame="' +
         r.id +
         '" style="left:' +
-        (100 * r.t) / (video.duration || a.frames.at(-1)?.t || 1) +
+        (run.sim
+          ? (100 * (r.id - 1)) / Math.max(1, run.raw.length - 1)
+          : (100 * r.t) / (video.duration || a.frames.at(-1)?.t || 1)) +
         '%"></button>',
     )
     .join("");
@@ -410,6 +521,8 @@ canvas.onpointerup = () => {
 };
 $("settings").onclick = () => {
   video.pause();
+  $("radius").value = run.radius || "";
+  $("restricted").checked = !!run.restricted;
   $("threshold").value = Math.round(run.threshold * 100);
   $("dwell").value = run.dwell;
   $("rules").showModal();
@@ -421,19 +534,24 @@ $("clearZone").onclick = () => {
 };
 $("ruleForm").onsubmit = (e) => {
   e.preventDefault();
+  run.radius = +$("radius").value;
+  run.restricted = $("restricted").checked;
   run.threshold = +$("threshold").value / 100;
   run.dwell = +$("dwell").value;
   $("rules").close();
   apply();
 };
 $("play").onclick = () => {
+  if (run.sim) return playSim();
   if (video.paused)
     video.play().catch(() => notify("Cannot play this video. Try H.264 MP4."));
   else video.pause();
 };
 function playback() {
   $("play").innerHTML =
-    '<i data-lucide="' + (video.paused ? "play" : "pause") + '"></i>';
+    '<i data-lucide="' +
+    ((run?.sim ? !simTimer : video.paused) ? "play" : "pause") +
+    '"></i>';
   paintIcons();
   if (!video.paused) requestAnimationFrame(tick);
 }
@@ -449,6 +567,13 @@ video.onloadedmetadata = () => {
 video.onseeked = video.ontimeupdate = draw;
 new ResizeObserver(draw).observe(canvas);
 $("seek").oninput = (e) => {
+  if (run.sim) {
+    pauseSim();
+    simId = Math.round(+e.target.value) + 1;
+    while (a.frames.length < simId) a.ingest(run.raw[a.frames.length]);
+    render();
+    return;
+  }
   video.currentTime = +e.target.value;
   draw();
 };
@@ -478,6 +603,7 @@ document.addEventListener("click", (e) => {
   if (b.hasAttribute("data-close")) b.closest("dialog").close();
 });
 $("upload").onclick = () => {
+  pauseSim();
   video.pause();
   $("importer").showModal();
 };
@@ -576,6 +702,7 @@ $("save").onclick = async () => {
   }
 };
 async function library() {
+  $("prior").replaceChildren();
   const store = await db();
   const keys = await store.getAllKeys("runs");
   const list = $("saved");
@@ -595,7 +722,8 @@ async function library() {
     }
     list.append(div);
   }
-  row("North parking lot · Sample flight", demo);
+  for (const [key, ex] of Object.entries(examples))
+    row(ex.name + " · Sample flight", () => demo(key));
   for (const k of keys) {
     const item = await store.get("runs", k);
     row(
@@ -619,6 +747,9 @@ function filter() {
     from: +$("from").value,
     to: $("to").value === "" ? Infinity : +$("to").value,
   });
+  const term = $("find").value.trim().toLowerCase();
+  if (term)
+    rows = rows.filter((f) => f.description.toLowerCase().includes(term));
   $("total").textContent = rows.length + " frames · Page " + (page + 1);
   $("results").innerHTML =
     rows
@@ -630,11 +761,13 @@ function filter() {
           '"><b>#' +
           f.id +
           "</b><time>" +
-          clock(f.t) +
+          when(f.t) +
           "</time><span>" +
-          (f.boxes
-            .map((b) => (b.color || "") + " " + b.kind + " #" + b.track)
-            .join(", ") || "No detection") +
+          (run.sim
+            ? f.description
+            : f.boxes
+                .map((b) => (b.color || "") + " " + b.kind + " #" + b.track)
+                .join(", ") || "No detection") +
           "</span><small>" +
           (f.telemetry
             ? f.telemetry.alt + " m · " + f.telemetry.bat + "%"
@@ -676,8 +809,8 @@ $("export").onclick = () =>
     JSON.stringify(
       {
         source: run.name,
-        model: "YOLOv8n VisDrone",
-        simulatedTelemetry: !!run.demo,
+        model: run.sim ? "Caption parser" : "YOLOv8n VisDrone",
+        simulatedTelemetry: !!run.demo && !!run.telemetry.length,
         partial: !!run.partial,
         summary: summary(a),
         ...a,
@@ -691,7 +824,7 @@ $("csv").onclick = () =>
   download(
     "frames.csv",
     [
-      "frame,seconds,altitude_m,battery_pct,track,kind,color,score",
+      "frame,seconds,altitude_m,battery_pct,track,kind,color,score,description",
       ...rows.flatMap((f) =>
         (f.boxes.length ? f.boxes : [{}]).map((b) =>
           [
@@ -703,6 +836,7 @@ $("csv").onclick = () =>
             b.kind,
             b.color,
             b.score,
+            f.description.replaceAll(",", " /"),
           ].join(","),
         ),
       ),
@@ -710,6 +844,7 @@ $("csv").onclick = () =>
     "text/csv",
   );
 $("ask").onclick = () => {
+  pauseSim();
   video.pause();
   $("chat").showModal();
   $("question").focus();
@@ -719,6 +854,8 @@ for (const q of [
   "When were the most cars visible?",
   "What triggered alerts?",
   "What was the lowest battery?",
+  "What should I review first?",
+  "How many entries were there?",
 ]) {
   const b = document.createElement("button");
   b.textContent = q;
@@ -742,7 +879,7 @@ $("askForm").onsubmit = (e) => {
       result.text +
       "<div>" +
       result.refs
-        .map((id) => btn(id, "#" + id + " · " + clock(a.frames[id - 1].t)))
+        .map((id) => btn(id, "#" + id + " · " + when(a.frames[id - 1].t)))
         .join("") +
       "</div>";
   }
@@ -816,3 +953,69 @@ demo().catch((e) => {
   $("review").inert = false;
   notify("Could not load the sample flight. Refresh or choose a video.");
 });
+
+$("historyKind").innerHTML = $("kind").innerHTML;
+$("historyColor").innerHTML = $("color").innerHTML;
+$("historyForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const prior = $("prior");
+  prior.replaceChildren();
+  try {
+    const store = await db();
+    for (const key of await store.getAllKeys("runs")) {
+      const item = await store.get("runs", key);
+      if (!item) continue;
+      const kind = $("historyKind").value,
+        color = $("historyColor").value;
+      const frames = item.raw.filter((f) =>
+        f.boxes.some(
+          (b) =>
+            b.score >= item.threshold &&
+            (!kind || kind === b.kind) &&
+            (!color || color === b.color),
+        ),
+      );
+      if (!frames.length) continue;
+      const b = document.createElement("button");
+      b.textContent =
+        item.name +
+        " · " +
+        frames.length +
+        " frames · first at " +
+        clock(frames[0].t);
+      b.onclick = async () => {
+        const saved = await store.get("runs", key);
+        if (saved) {
+          setRun(saved);
+          jump(frames[0].id);
+        }
+      };
+      prior.append(b);
+    }
+    if (!prior.children.length)
+      prior.textContent =
+        "No matching saved footage. Save a local recording first.";
+  } catch {
+    notify("Browser storage unavailable.");
+  }
+};
+$("incidentReport").onclick = () =>
+  download(
+    "incident-brief.txt",
+    [
+      run.name,
+      run.sim ? "SIMULATION · property time" : "VIDEO REVIEW · elapsed time",
+      summary(a),
+      a.zone ? "Image zone: " + a.zone.join(", ") : "",
+      ...a.alerts.map((r) =>
+        [
+          r.severity + " · " + r.title,
+          when(r.t) + " · Frame " + r.id,
+          a.frames[r.id - 1].description,
+          r.detail,
+          r.recommendation,
+        ].join("\n"),
+      ),
+    ].join("\n\n"),
+    "text/plain",
+  );

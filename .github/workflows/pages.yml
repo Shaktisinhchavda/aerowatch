@@ -22,6 +22,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Check the built dashboard in Chrome
+        run: |
+          npm exec -- vite preview --port 4174 --strictPort &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --silent --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:4174/ > /dev/null
+          SMOKE=1 npm run e2e
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
