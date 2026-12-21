@@ -51,13 +51,13 @@ def photo(name,y,height):
     p.drawImage('tmp/'+name+'.png',44,860-y-height,width=532,height=height,mask='auto',preserveAspectRatio=True)
 
 page(1,'Which moments need a second look?','AeroWatch helps a property owner review a patrol by opening the few frames that explain an event. Each warning includes a reason, time, severity and suggested action.')
-photo('presence',160,345)
-callout(518,'VIDEO SUMMARY    /    SIDEWALK PRESENCE','Pedestrians remain on a street corner as cars pass, and one tracked person stays inside the marked rectangle long enough to trigger a ten-second review alert.')
+photo('review',152,353)
+callout(518,'VIDEO SUMMARY    /    RESIDENTIAL GATE','Two people are visible together as a yellow item is held near the gate, and the four-second watch rule produces alerts at 5.125 and 7.125 seconds.')
 line(44,628,'Three acceptance checks',16,True)
 for i,(key,body) in enumerate([
  ('Find evidence','Search by time, object or scene. Select any result to open the original frame and synchronized flight reading.'),
- ('Explain an alert','Open frame 81 in Sidewalk presence. Check the observation and recommendation before deciding whether to act.'),
- ('Recall earlier activity','Run Daily patrol and ask when the blue truck entered. Two entry records should remain after the repeated frame is grouped.')]):
+ ('Explain an alert','Open frame 42 in Residential gate. Check the four-second stay and compare the recommendation with the image.'),
+ ('Recall earlier activity','Ask what the people were holding, then ask what happened before that. Follow the link to the earlier image.')]):
     y=659+i*47
     line(44,y,key,11,True,green);para(180,y,body,392,11,15)
 p.showPage()
@@ -65,14 +65,14 @@ p.showPage()
 page(2,'From a frame to an incident','Two input paths share one timeline. The simulator uses property-local time. Recorded video uses elapsed presentation time and optional CSV telemetry.')
 for i,(key,body) in enumerate([
  ('01   Capture','H.264 MP4 + optional GPS readings     /     Simulated captions + flight state'),
- ('02   Observe','WebCodecs and YOLOv8n in a worker     /     Controlled caption parser'),
+ ('02   Observe','YOLO tracks + visual model notes     /     Controlled caption parser'),
  ('03   Correlate','Order by timestamp, attach recent telemetry, associate objects and test rules'),
  ('04   Retrieve','Frame index, activity history, incident brief and evidence-linked answers')]):
     y=163+46*i
     rect(44,y,532,40,ink if i==2 else '#edf3f6')
     line(56,y+24,key,10,True,'#91ebcd' if i==2 else green)
     line(155,y+24,body,9.6,False,'#ffffff' if i==2 else ink)
-y=section(379,'Why a browser worker','A reviewer can open a pre-indexed flight instantly or run inference on a private recording without uploading it. MP4Box extracts compressed samples. WebCodecs decodes them. A worker letterboxes frames to 640 × 384 and runs a VisDrone-trained YOLOv8n graph through ONNX Runtime Web.')
+y=section(379,'Why a browser worker','A reviewer can open a pre-indexed flight instantly or run inference on a private recording without uploading it. MP4Box extracts compressed samples. WebCodecs decodes them. A worker letterboxes frames to 640 × 384 and runs YOLOv8n for aerial footage or YOLO11n for ground cameras. A second worker can read images with SmolVLM.')
 y=section(y,'What the index remembers','Each frame retains its presentation time, description, detections, boxes, scores, track IDs and telemetry, including frames without detections. The last reading expires after five seconds. A CSV gap triggers one warning. Without a CSV the app reports telemetry as unavailable. Saved flights use IndexedDB on this device.')
 y=section(y,'How the rules use time','The tracker greedily pairs boxes of the same class when overlap exceeds 0.2 IoU and the gap is at most 0.5 seconds. An entry requires previous outside evidence. Dwell begins when the center is inside. Simulated caption samples use a separate 45-second continuity limit because they arrive less often.')
 section(y,'Recommendations have a boundary','Rules suggest a review or pilot check. They cannot dispatch responders or control a drone. A screen rectangle can drift relative to the ground when the camera moves.')
@@ -102,13 +102,20 @@ for i,row in enumerate([['40%','12','0','100%','100%','10 s'],['50%','12','0','1
 y=section(375,'Why the sidewalk preset uses 50%','At 60% the person track broke after 8.125 seconds and restarted at 8.875 seconds. The 0.75-second gap exceeded the tracker limit. At 50% the track survived and the warning linked to frame 81. The table measures binary presence in one region. Dwell uses all 120 frames. These correlated samples cannot estimate accuracy on other sites.')
 y=section(y,'Detector selection','EfficientDet Lite missed overhead cars. A general YOLO11n model returned bottle labels on one parking frame. The VisDrone model found six cars in the opening frame. This qualitative comparison informed the choice. It does not establish general superiority.')
 y=section(y,'Decoder reliability and throughput','Two 720p encodings stalled near completion. Closing output frames while the decoder drained let both clips finish. Four local Chrome runs took 24.8–26.1 seconds each for 120 frames, about 4.6–4.8 frames per second including startup. Warnings appear during analysis. Playback speed can exceed analysis speed.')
-section(y,'Regression checks','21 automated tests cover timing, duplicate suppression, GPS, alerts, evidence links and sample indexes. Browser tests cover all three demos, simulation, mobile layout, invalid imports, video inference, CSV, local storage and deletion.')
+section(y,'Regression checks','29 automated tests cover timing, duplicate suppression, GPS, alerts, evidence links and sample indexes. Browser tests cover six real recordings, simulation, mobile layout, invalid imports, video inference, CSV, local storage and deletion.')
 p.showPage()
 
-page(5,'Engineering decisions and limits','The main design question was how to keep the answer verifiable when both the detector and the language model can make mistakes.')
+page(5,'What did they carry at the gate?','The detector counted people and missed the object in their hands. A visual model added detail, but its descriptions changed from one frame to the next.')
+photo('story',150,235)
+y=section(412,'Separate the alert from its interpretation','The watch rule fired on track duration alone. Qwen3-VL 2B described a yellow item being held in 55 of the 96 frames. Individual notes called it a package, cloth, pillows and even bananas. The brief reports the recurring color and leaves the contents open. Adjacent frames are correlated, so the count is not a probability.')
+y=section(y,'Where the models disagreed','At 60% confidence, the gate and doorway detector found a person in 17 of 21 manually labeled positive snapshots and stayed clear in three empty snapshots. On the gate video, a text check flagged 14 possible disagreements between person mentions and detector boxes. Frame 3 illustrates why a reviewer should inspect both sources. These flags are prompts for inspection, not ground truth.')
+y=section(y,'How a follow-up finds evidence','Ask what the people were holding. The first citation opens frame 43. Asking what happened before that moves back one second to frame 35. The agent keeps eight turns and groups observations into time windows. Save locally writes the recording, transcript and per-frame records together. Search saved recordings opens the matching source and timestamp after a reload.')
+p.showPage()
+
+page(6,'Engineering decisions and limits','The main design question was how to keep the answer verifiable when both the detector and the language model can make mistakes.')
 y=section(182,'AI-assisted iteration','The initial request asked for staged delivery, tests and an interface. Codex helped implement caption parsing, alert rules, frame indexing and browser checks. The first demo only replayed captions. A request for real footage led to the worker pipeline. Both modes were retained so rare safety events can be reproduced without staging them.')
-y=section(y,'Why the language model has limited authority','A free-form Qwen response invented an airport destination from battery readings. A later numeric tool prompt also misrouted questions. The optional Qwen2.5-0.5B-Instruct model now scores allowed tool categories in a separate worker. It can suggest a poor match. The operator can inspect it before opening a different lookup. The UI never presents raw model prose as evidence.')
-y=section(y,'What the analyst can answer','The primary router uses explicit entities, prior subject, times and track references. Tools return stored facts and frame links. Sample briefs combine AI-written scene descriptions with computed rule counts. Upload summaries use detector statistics. The local Q4 model download is about 786 MB. All core checks work without it.')
+y=section(y,'Which model sees the image?','The gate example has a cached Qwen3-VL note for every frame. Five other clips use one image per second plus the final frame. SmolVLM 256M can read uploaded images locally at either cadence or answer a question about a selected frame. Its first download is about 215 MB. Reading every image is slow, so rule checks run first.')
+y=section(y,'Why the language model has limited authority','An early language model invented an airport destination. The main answer now uses the frame index, track calculations and ranked caption matches. Optional Qwen2.5 drafts receive recent questions and retrieved observations. Missing or unknown citations suppress a draft. A valid frame number cannot guarantee a correct sentence. Check the linked image.')
 y=section(y,'Scaling to continuous dock operation','Ten docks at 10 fps produce 100 frames per second. At the observed browser throughput this would require roughly 22 equivalent workers before redundancy or headroom. A production trial should benchmark GPU batches, preserve per-drone ordering and measure alert latency, dropped frames and queue depth. Keep telemetry checks independent of image inference.')
 y=section(y,'Next validation','Calibrate camera motion and ground zones, label day and night clips and measure false alarms per hour. Add authenticated ingestion, encrypted retention, tenant isolation and delivery acknowledgements. The current app reviews short recordings and simulated streams.')
 link(44,791,'VisDrone weights','https://huggingface.co/dronefreak/visdrone-yolov8n')
@@ -116,6 +123,6 @@ link(165,791,'Qwen weights','https://huggingface.co/onnx-community/Qwen2.5-0.5B-
 link(266,791,'Footage credits and reproducibility',repo+'#credits')
 p.showPage();p.save()
 doc=fitz.open('public/report.pdf')
-assert len(doc)==5
+assert len(doc)==6
 for i,page in enumerate(doc):
  page.get_pixmap().save('tmp/report'+str(i)+'.png')

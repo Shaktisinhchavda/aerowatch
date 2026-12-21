@@ -234,3 +234,78 @@ for (const [name, count, times] of [
     );
   });
 }
+import {
+  recall,
+  chapters,
+  assess,
+  briefing,
+  context,
+  retrieve,
+} from "../src/memory.js";
+function gateMemory() {
+  const a = new Analyst(examples.delivery);
+  const notes = JSON.parse(readFileSync("public/delivery.notes.json"));
+  const rows = JSON.parse(readFileSync("public/delivery.json"));
+  for (const row of rows)
+    a.ingest({ ...row, note: notes[row.id], reader: "Qwen3-VL" });
+  return a;
+}
+test("all 96 gate images have a separate visual note", () => {
+  const a = gateMemory();
+  assert.equal(a.frames.filter((f) => f.note).length, 96);
+  const groups = chapters(a);
+  assert.equal(groups.length, 6);
+  assert.equal(
+    groups.reduce((n, x) => n + x.alerts, 0),
+    2,
+  );
+  assert.match(briefing(a), /yellow item/);
+});
+test("retrieve across captions and move relative to the selected evidence", () => {
+  const a = gateMemory(),
+    first = recall(a, "What is the person holding?");
+  assert.match(first.text, /contents.*unconfirmed/);
+  const second = recall(a, "What happened before that?", [first]);
+  assert.equal(second.refs[0], first.refs[0] - 8);
+  assert.deepEqual(recall(a, "What happened after that?", [second]).refs, [
+    first.refs[0],
+  ]);
+  assert.deepEqual(recall(a, "What happened before frame 1?").refs, []);
+});
+test("exact timestamps override fuzzy retrieval and new alerts are not inferred from prose", () => {
+  const a = gateMemory();
+  assert.deepEqual(recall(a, "Describe 00:05.125").refs, [42]);
+  assert.equal(assess(a).focus, 42);
+  const id = assess(a).conflict;
+  assert.ok(id);
+  a.frames[id - 1].note = "Someone is stealing a package.";
+  assert.equal(a.alerts.length, 2);
+  assert.equal(recall(a, "Is that person stealing?").tool, "Evidence limits");
+});
+test("bounded context and saved lookup maintain source frame IDs", () => {
+  const a = gateMemory();
+  const result = recall(a, "What were they holding?");
+  const data = context(a, result, [{ q: "old" }, { q: "a" }, { q: "b" }]);
+  assert.deepEqual(
+    data.recent.map((t) => t.question),
+    ["a", "b"],
+  );
+  assert.ok(data.evidence.length <= 9);
+  assert.ok(
+    data.evidence.every((f) => a.frames[f.id - 1].note === f.observation),
+  );
+  assert.deepEqual(
+    retrieve([{ id: 7, note: "Holding a parcel." }], "package").map(
+      (f) => f.id,
+    ),
+    [7],
+  );
+  assert.deepEqual(retrieve(a.frames, "helicopter"), []);
+});
+test("no latent memory leaks between recordings", () => {
+  const a = new Analyst();
+  a.ingest({ id: 1, t: 0, boxes: [] });
+  assert.equal(assess(a).conflict, undefined);
+  assert.ok(!recall(a, "What were they holding?").text.includes("yellow"));
+  assert.deepEqual(recall(a, "What was visible at 00:59?").refs, []);
+});

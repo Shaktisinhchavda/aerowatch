@@ -2,7 +2,10 @@ import "./review.css";
 import { scenario, scenarios, locations, timeOf } from "./scenarios.js";
 import { feed, mapFrame, examples } from "./review.js";
 import "./style.css";
-import { openDB } from "idb";
+import "./memory.css";
+import { recall, context, briefing } from "./memory.js";
+import { paintMemory, inspect } from "./watch.js";
+import { db, persist, forget, recallSaved } from "./storage.js";
 import {
   createIcons,
   PanelsTopLeft,
@@ -77,12 +80,68 @@ let run,
   rows = [],
   toastTimer,
   lastPanel = -1;
-const db = () =>
-  openDB("aerowatch", 1, {
-    upgrade(db) {
-      db.createObjectStore("runs", { keyPath: "key" });
-    },
-  });
+let history = [],
+  reader,
+  chatRequest = 0;
+let visualQuery;
+function resetImageQuestion() {
+  visualQuery?.abort();
+  visualQuery = null;
+  $("look").hidden = $("lookHint").hidden = true;
+  $("imageAnswer").replaceChildren();
+}
+$("chat").addEventListener("close", resetImageQuestion);
+function stopReader() {
+  reader?.abort();
+  reader = null;
+  $("stopRead").hidden = true;
+  $("readFrames").hidden = false;
+}
+async function startReader(mode) {
+  if (worker || reader || !a.frames.length || run.sim) return;
+  const rows = mode === "current" ? [current || a.frames[0]] : a.frames;
+  const controller = (reader = new AbortController());
+  $("stopRead").hidden = false;
+  $("readFrames").hidden = true;
+  $("readState").textContent = "Starting local model…";
+  try {
+    await inspect(
+      video.src,
+      rows,
+      mode,
+      controller.signal,
+      (status, id, note) => {
+        if (controller !== reader) return;
+        $("readState").textContent = status;
+        if (!id) return;
+        const data = { note, reader: "SmolVLM" };
+        Object.assign(a.frames[id - 1], data);
+        Object.assign(run.raw[id - 1], data);
+        if (id === current?.id || mode === "current" || id % 8 === 0) render();
+      },
+    );
+    if (controller === reader)
+      $("readState").textContent =
+        "Visual notes ready. Save locally to keep this analysis.";
+  } catch (e) {
+    if (!controller.signal.aborted)
+      $("readState").textContent =
+        "Could not finish reading. " + e.message.slice(0, 140);
+  } finally {
+    if (reader === controller) {
+      stopReader();
+      render();
+    }
+  }
+}
+$("readFrames").onclick = () => startReader($("sampling").value);
+$("stopRead").onclick = () => {
+  stopReader();
+  render();
+  $("readState").textContent = "Stopped. Completed notes retained.";
+};
+$("askQuick").onclick = () => $("ask").click();
+$("askMemory").onclick = () => $("ask").click();
 const notify = (t) => {
   clearTimeout(toastTimer);
   $("toast").textContent = t;
@@ -108,7 +167,7 @@ function view(key) {
   if (key === "review") draw();
   window.scrollTo(0, 0);
 }
-let lastSubject;
+
 function setRun(data) {
   pauseSim();
   simId = 1;
@@ -124,7 +183,13 @@ function setRun(data) {
   $("time").textContent = "";
 
   $("review").inert = false;
-  lastSubject = undefined;
+  history = data.turns?.slice(-8) || [];
+  chatRequest++;
+  resetImageQuestion();
+  stopReader();
+  $("across").checked = false;
+  $("readState").textContent = "";
+  $("conversation").replaceChildren();
   $("askForm").querySelector("button").disabled = false;
   if (url) URL.revokeObjectURL(url);
   if (model) {
@@ -186,6 +251,14 @@ async function demo(key = "delivery") {
   const token = ++request;
   const ex = examples[key];
   const frames = await fetch("./" + key + ".json").then((r) => r.json());
+  const notes = await fetch("./" + key + ".notes.json")
+    .then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({}));
+  for (const f of frames)
+    if (notes[f.id]) {
+      f.note = notes[f.id];
+      f.reader = "Qwen3-VL";
+    }
   const telemetry =
     key === "lot"
       ? parseTelemetry(await fetch("./telemetry.csv").then((r) => r.text()))
@@ -333,7 +406,7 @@ function draw() {
       ctx.fillText(label, left + 4, top + 12);
     }
   $("caption").textContent = shown
-    ? f.description
+    ? (f.note ? f.reader + " · " + f.note + "  " : "") + f.description
     : "Waiting for indexed evidence…";
   const r = shown && f.telemetry;
   $("readings").innerHTML =
@@ -411,6 +484,11 @@ function panel() {
   paintIcons();
 }
 function render() {
+  paintMemory(a, run, !!worker);
+  $("askQuick").hidden = !!run.sim || !!worker;
+  $("askQuick").textContent = run.raw.some((f) => f.note)
+    ? "Ask about the visual evidence ↗"
+    : "Ask about detections ↗";
   feed(a);
   for (const id of ["sample", "scenario", "simulate", "rerun"])
     $(id).disabled = !!worker;
@@ -424,12 +502,12 @@ function render() {
       : "Indexed";
   for (const id of ["export", "upload", "ask", "save"])
     $(id).disabled = !!worker || !a.frames.length;
-  $("save").hidden = !!run.demo;
+  $("save").hidden = !!run.sim;
   if (run.sim)
     $("status").textContent =
       a.frames.length + "/" + run.raw.length + " samples";
   $("badge").textContent = a.alerts.length;
-  $("summary").textContent = summary(a);
+  $("summary").textContent = briefing(a, summary(a));
   $("counts").innerHTML =
     stat("Frames", a.frames.length) +
     stat("Peak objects", peak(a.frames).best) +
@@ -467,6 +545,11 @@ function render() {
   if (!$("evidence").hidden) filter();
 }
 function apply() {
+  history = [];
+  model?.terminate();
+  model = null;
+  chatRequest++;
+  $("askForm").querySelector("button").disabled = false;
   a = new Analyst(run);
   run.raw.forEach((f) => a.ingest(f));
   render();
@@ -638,6 +721,7 @@ function finish(error) {
     $("name").textContent = run.name;
   } else notify("Analysis complete · " + a.frames.length + " frames indexed");
   render();
+  if (!error && run.autoRead) startReader(run.autoRead);
 }
 $("cancel").onclick = () =>
   finish("Analysis stopped. Completed frames retained if available.");
@@ -647,6 +731,7 @@ $("importForm").onsubmit = async (e) => {
     $("file").files[0],
     $("sensor").files[0],
     $("camera").value === "ground",
+    { autoRead: $("autoRead").value },
   );
 };
 $("rerun").onclick = async () => {
@@ -680,6 +765,7 @@ async function analyze(blob, csv, ground, preset = {}) {
       blob,
       raw: [],
       name: blob.name,
+      autoRead: preset.autoRead,
       telemetry,
       ground,
       zone: preset.zone ?? null,
@@ -725,7 +811,11 @@ async function analyze(blob, csv, ground, preset = {}) {
 }
 $("save").onclick = async () => {
   try {
-    await (await db()).put("runs", run);
+    await persist(
+      run.demo ? { ...run, key: "saved-" + run.clip } : run,
+      a,
+      history,
+    );
     notify("Video and index saved in this browser.");
   } catch {
     notify("Could not save locally. Check browser storage space.");
@@ -761,7 +851,7 @@ async function library() {
       async () => setRun(await store.get("runs", k)),
       async () => {
         if (confirm("Delete the local copy of this video and index?")) {
-          await store.delete("runs", k);
+          await forget(k);
           library();
         }
       },
@@ -779,7 +869,9 @@ function filter() {
   });
   const term = $("find").value.trim().toLowerCase();
   if (term)
-    rows = rows.filter((f) => f.description.toLowerCase().includes(term));
+    rows = rows.filter((f) =>
+      [f.description, f.note].join(" ").toLowerCase().includes(term),
+    );
   $("total").textContent = rows.length + " frames · Page " + (page + 1);
   $("results").innerHTML =
     rows
@@ -793,6 +885,7 @@ function filter() {
           "</b><time>" +
           when(f.t) +
           "</time><span>" +
+          (f.note ? escapeText(f.note) + " · " : "") +
           (run.sim
             ? f.description
             : f.boxes
@@ -839,10 +932,15 @@ $("export").onclick = () =>
     JSON.stringify(
       {
         source: run.name,
-        model: run.sim ? "Caption parser" : "YOLOv8n VisDrone",
+        model: run.sim
+          ? "Caption parser"
+          : run.ground
+            ? "YOLO11n COCO"
+            : "YOLOv8n VisDrone",
+        conversation: history,
         simulatedTelemetry: !!run.demo && !!run.telemetry.length,
         partial: !!run.partial,
-        summary: summary(a),
+        summary: briefing(a, summary(a)),
         ...a,
       },
       null,
@@ -876,7 +974,8 @@ $("csv").onclick = () =>
 $("ask").onclick = () => {
   pauseSim();
   video.pause();
-  $("chat").showModal();
+  if (!$("chat").open) $("chat").showModal();
+  if (!$("reply").textContent) showConversation();
   $("question").focus();
 };
 for (const q of [
@@ -886,6 +985,10 @@ for (const q of [
   "What was the lowest battery?",
   "What should I review first?",
   "How many entries were there?",
+  "What happened in sequence?",
+  "What were they holding?",
+  "What happened before that?",
+  "Where did the models disagree?",
 ]) {
   const b = document.createElement("button");
   b.textContent = q;
@@ -895,27 +998,133 @@ for (const q of [
   };
   $("prompts").append(b);
 }
-$("askForm").onsubmit = (e) => {
-  e.preventDefault();
-  if ($("askForm").querySelector("button").disabled) return;
-  const question = $("question").value,
-    result = answer(a, question, lastSubject);
-  lastSubject = result.subject;
-  function present(result) {
-    $("reply").innerHTML =
-      "<b>" +
-      result.tool +
-      "</b>" +
-      result.text +
-      "<div>" +
-      result.refs
-        .map((id) => btn(id, "#" + id + " · " + when(a.frames[id - 1].t)))
-        .join("") +
-      "</div>";
+function escapeText(text) {
+  const el = document.createElement("span");
+  el.textContent = text;
+  return el.innerHTML;
+}
+function showConversation() {
+  const list = $("conversation");
+  list.replaceChildren();
+  for (const t of history.slice(-4)) {
+    const p = document.createElement("p");
+    p.textContent = t.q + "\n" + t.text;
+    list.append(p);
   }
-  present(result);
-  $("reason").textContent = "";
+  list.scrollTop = list.scrollHeight;
+}
+$("askForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const question = $("question").value.trim();
+  if (!question || !a.frames.length) return;
+  if ($("askForm").querySelector("button").disabled) return;
+  const request = ++chatRequest;
+  resetImageQuestion();
+  $("reason").replaceChildren();
+  $("reply").replaceChildren();
+  showConversation();
+  if ($("across").checked) {
+    try {
+      const matches = await recallSaved(question);
+      if (chatRequest !== request) return;
+      $("reply").textContent = matches.length
+        ? "Saved evidence"
+        : "No matching stored frame. Save a recording locally to search across sessions.";
+      for (const hit of matches) {
+        const b = document.createElement("button");
+        b.className = "savedHit";
+        b.textContent =
+          hit.name +
+          " · " +
+          hit.count +
+          " frames · " +
+          clock(hit.t) +
+          "\n" +
+          hit.note;
+        b.onclick = async () => {
+          const saved = await (await db()).get("runs", hit.key);
+          if (!saved) return;
+          setRun(saved);
+          jump(hit.id);
+        };
+        $("reply").append(b);
+      }
+    } catch {
+      $("reply").textContent = "Browser storage unavailable.";
+    }
+    return;
+  }
+  const result = recall(a, question, history);
+  const evidence = context(a, result, history);
+  history.push({ ...result, q: question });
+  history = history.slice(-8);
+  const show = (el, label, text, refs) => {
+    const b = document.createElement("b");
+    b.textContent = label;
+    const div = document.createElement("div");
+    div.innerHTML = refs
+      .map((id) => btn(id, "#" + id + " · " + when(a.frames[id - 1].t)))
+      .join("");
+    el.replaceChildren(b, document.createTextNode(text), div);
+  };
+  show($("reply"), result.tool, result.text, result.refs);
+  const frame =
+    a.frames[result.refs[0] - 1] || (result.tool === "Help" ? current : null);
+  if (!run.sim && frame && result.tool !== "Evidence limits") {
+    $("look").hidden = $("lookHint").hidden = false;
+    $("look").textContent = "Ask the image directly · #" + frame.id;
+    $("look").onclick = async () => {
+      if (visualQuery) {
+        resetImageQuestion();
+        return;
+      }
+      const c = (visualQuery = new AbortController());
+      $("look").textContent = "Stop image analysis";
+      $("imageAnswer").textContent = "Opening original frame…";
+      try {
+        await inspect(
+          video.src,
+          [frame],
+          "current",
+          c.signal,
+          (status, id, text) => {
+            if (request !== chatRequest || c.signal.aborted) return;
+            if (!text) {
+              $("imageAnswer").textContent = status;
+              return;
+            }
+            show(
+              $("imageAnswer"),
+              "SmolVLM · check this interpretation",
+              text,
+              [id],
+            );
+            const turn = history.at(-1);
+            if (turn?.q === question) {
+              turn.text += "\nImage #" + id + " · " + text;
+              turn.refs = [id];
+            }
+          },
+          question,
+        );
+      } catch (e) {
+        if (!c.signal.aborted)
+          $("imageAnswer").textContent =
+            "Could not read frame. " + e.message.slice(0, 90);
+      } finally {
+        if (visualQuery === c) {
+          visualQuery = null;
+          $("look").hidden = $("lookHint").hidden = true;
+        }
+      }
+    };
+  }
   if (!$("llm").checked) return;
+  if (!result.refs.length) {
+    $("reason").textContent =
+      "No cited evidence to send to the drafting model.";
+    return;
+  }
   $("reason").textContent = "Loading Qwen2.5…";
   model ??= new Worker(new URL("./language.js", import.meta.url), {
     type: "module",
@@ -923,51 +1132,43 @@ $("askForm").onsubmit = (e) => {
   const ask = $("askForm").querySelector("button");
   ask.disabled = true;
   const fail = () => {
+    if (request !== chatRequest) return;
     $("reason").textContent =
-      "Qwen unavailable. Indexed evidence is shown above.";
+      "Local model unavailable. Indexed evidence is shown above.";
     ask.disabled = false;
     model?.terminate();
     model = null;
   };
   model.onerror = fail;
   model.onmessage = ({ data }) => {
+    if (request !== chatRequest) return;
     if (data.error) return fail();
-    if (data.text) {
-      const routes = {
-        SUMMARY: "summary",
-        ALERTS: "alerts",
-        FLIGHT: "battery altitude",
-        OBJECTS: "what objects were visible",
-        CROSSINGS: "zone crossings",
-        PEOPLE: "people",
-      };
-      const code = data.text
-        .trim()
-        .toUpperCase()
-        .match(/^[A-Z]+/)?.[0];
-      const suggested = Object.hasOwn(routes, code)
-        ? answer(a, routes[code])
-        : null;
-
+    if (data.invalid)
       $("reason").textContent =
-        "Qwen2.5 · " +
-        (suggested
-          ? "Suggested lookup: " + suggested.tool
-          : "No supported lookup selected");
-      if (suggested && suggested.tool !== result.tool) {
-        const b = document.createElement("button");
-        b.textContent = "See " + suggested.tool.toLowerCase();
-        b.onclick = () => present(suggested);
-        $("reason").append(b);
-      }
-      ask.disabled = false;
-    } else $("reason").textContent = "Loading Qwen2.5 · " + data.progress + "%";
+        "Draft withheld because the citations could not be matched.";
+    else if (data.text)
+      show(
+        $("reason"),
+        data.selected
+          ? "Qwen2.5 selected evidence"
+          : "Qwen2.5 draft · verify against evidence",
+        data.text,
+        data.refs,
+      );
+    else {
+      $("reason").textContent = "Loading Qwen2.5 · " + data.progress + "%";
+      return;
+    }
+    ask.disabled = false;
   };
   model.postMessage({
     question,
+    context: evidence,
+    answer: result.text,
     base: new URL("./", location.href).href,
   });
 };
+
 paintIcons();
 $("llm").onchange = () => {
   if (!$("llm").checked) {

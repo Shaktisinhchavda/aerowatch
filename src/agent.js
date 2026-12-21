@@ -80,7 +80,7 @@ export class Analyst {
     this.zone = zone;
     this.dwell = dwell;
   }
-  ingest({ t, boxes, id, caption, time, place }) {
+  ingest({ t, boxes, id, caption, time, place, note, reader }) {
     if (
       !Number.isFinite(t) ||
       t < 0 ||
@@ -97,6 +97,8 @@ export class Analyst {
       boxes: [],
       telemetry,
       caption,
+      note,
+      reader,
       time,
       place,
       changes: [],
@@ -602,4 +604,3 @@ export function answer(a, question, previousKind) {
     "Help",
   );
 }
-

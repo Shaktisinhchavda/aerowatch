@@ -120,6 +120,7 @@
             </div>
             <div class="recap" id="summary"></div>
             <div id="counts"></div>
+            <button id="askQuick" hidden></button>
             <div class="tabs">
               <button data-panel="alerts" class="on">
                 Alerts <span id="badge"></span></button
@@ -134,6 +135,32 @@
             </button>
           </article>
         </div>
+        <article id="memory" hidden>
+          <div class="bar">
+            <div>
+              <div class="eyebrow" id="coverage"></div>
+              <h2>Visual memory</h2>
+            </div>
+            <button id="askMemory" class="primary">Ask the analyst ↗</button>
+          </div>
+          <div id="decision"></div>
+          <div id="chapters"></div>
+          <div id="readerControls">
+            <select id="sampling" aria-label="Frames to describe">
+              <option value="current">Current frame</option>
+              <option value="sample">Every second</option>
+              <option value="all">Every frame</option>
+            </select>
+            <button id="readFrames">Read with AI</button
+            ><button id="stopRead" hidden>Stop</button>
+            <span id="readState" role="status"></span>
+          </div>
+          <small
+            >SmolVLM runs locally after a first download of about 215 MB. New
+            notes replace those on selected frames. Verify interpretations
+            against the video.</small
+          >
+        </article>
         <article class="rules">
           <div>
             <h3><i data-lucide="scan-line"></i>Watch zone</h3>
@@ -274,6 +301,17 @@
               required /></label
           ><small>Up to 120 seconds, 7,200 frames, 4K and 200 MB.</small>
           <label
+            >Visual reasoning<select id="autoRead">
+              <option value="">Detections and tracking</option>
+              <option value="sample">Add AI notes every second</option>
+              <option value="all">Add AI notes on every frame</option>
+            </select></label
+          >
+          <small
+            >AI notes download SmolVLM once (about 215 MB). Every-frame reading
+            can take several minutes.</small
+          >
+          <label
             >Flight telemetry · optional CSV<input
               type="file"
               accept=".csv"
@@ -339,7 +377,12 @@
         <button data-close>✕</button>
       </div>
       <div class="body">
+        <div id="conversation"></div>
         <div id="prompts"></div>
+        <label class="check"
+          ><input type="checkbox" id="across" /> Search all saved recordings on
+          this device</label
+        >
         <form id="askForm">
           <input
             maxlength="200"
@@ -350,12 +393,19 @@
           /><button class="primary">Ask</button>
         </form>
         <div id="reply" aria-live="polite"></div>
+        <button id="look" hidden>Inspect frame with AI</button>
+        <small id="lookHint" hidden
+          >Ask SmolVLM directly about this image. First use downloads about 215
+          MB.</small
+        >
+        <div id="imageAnswer" aria-live="polite"></div>
         <label class="check"
-          ><input type="checkbox" id="llm" /> Use Qwen2.5 to select a
-          lookup</label
+          ><input type="checkbox" id="llm" /> Draft an answer with
+          Qwen2.5</label
         ><small
           >Optional 786 MB model from Hugging Face. The model reads your
-          question locally. Answers come from the frame index.</small
+          question and retrieved evidence locally. Check the draft against the
+          linked frames.</small
         >
         <div id="reason" aria-live="polite"></div>
       </div>

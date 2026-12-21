@@ -29,6 +29,7 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --silent --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:4174/ > /dev/null
           SMOKE=1 npm run e2e
+          node tests/memory.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
@@ -42,3 +43,4 @@ jobs:
       - name: Publish
         id: deploy
         uses: actions/deploy-pages@v4
+

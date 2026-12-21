@@ -28,7 +28,9 @@ try {
       () =>
         document
           .querySelector("#reason")
-          .textContent.match(/^Qwen2.5 · |unavailable/),
+          .textContent.match(
+            /^Qwen2.5 (draft|selected)|No cited evidence|unavailable|Draft withheld/,
+          ),
       null,
       { timeout: 450000 },
     );
@@ -38,7 +40,7 @@ try {
     );
     assert.match(
       await page.innerText("#reason"),
-      /^Qwen2.5 · Suggested lookup/,
+      /^Qwen2.5 (draft|selected)|No cited evidence|Draft withheld/,
     );
   }
 } finally {
