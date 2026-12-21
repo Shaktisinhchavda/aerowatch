@@ -218,16 +218,21 @@ export function summary(a) {
     "."
   );
 }
-export function answer(a, question) {
+export function answer(a, question, previousKind) {
   const q = question.toLowerCase();
   const response = (text, frames = [], tool = "Object search") => ({
     text,
     tool,
+    subject: kind,
     refs: [...new Set(frames.filter(Boolean).map((f) => f.id))].slice(0, 5),
   });
-  const kind = /people|human|pedestrian/.test(q)
-    ? "person"
-    : kinds.find((k) => new RegExp("\\b" + k + "s?\\b").test(q));
+  const kind =
+    /people|human|pedestrian|on foot|someone walking|anyone walking/.test(q)
+      ? "person"
+      : kinds.find((k) => new RegExp("\\b" + k + "s?\\b").test(q)) ||
+        (/\b(they|them|those|it|ones|their)\b/.test(q)
+          ? previousKind
+          : undefined);
   const color = ["red", "white", "dark", "blue", "gray"].find((c) =>
     q.split(/\W+/).includes(c),
   );
@@ -253,6 +258,12 @@ export function answer(a, question) {
     return response(
       "This detector cannot verify identity, make, license plates or intent.",
     );
+  if (/\b(dogs?|cats?|pets?|animals?|birds?)\b/.test(q))
+    return response(
+      "This aerial model covers people and vehicles. It cannot check for animals.",
+      [],
+      "Model limits",
+    );
   if (/summar|recap|overview/.test(q))
     return response(summary(a), a.alerts, "Patrol summary");
   if (/alert|risk|warn|incident|loiter|flag/.test(q)) {
@@ -273,7 +284,9 @@ export function answer(a, question) {
       "Alert lookup",
     );
   }
-  if (/battery|altitude|high|coordinates|latitude|longitude/.test(q)) {
+  if (
+    /battery|altitude|power|high|height|coordinates|latitude|longitude/.test(q)
+  ) {
     const rows = f
       ? [f].filter((r) => r.telemetry)
       : a.frames.filter((r) => r.telemetry);
@@ -347,6 +360,10 @@ export function answer(a, question) {
         rows.flatMap((r) => r.boxes.filter(predicate).map((b) => b.kind)),
       ),
     ];
+    const brief = names.filter(
+      (name) =>
+        !a.tracks.some((track) => track.kind === name && track.hits >= 3),
+    );
     return response(
       (color ? "Estimated " + color + " · " : "") +
         list(names) +
@@ -360,7 +377,8 @@ export function answer(a, question) {
         clock(rows[0].t) +
         ", last seen " +
         clock(rows.at(-1).t) +
-        ".",
+        "." +
+        (brief.length ? " Brief labels to verify: " + list(brief) + "." : ""),
       [rows[0], frame, rows.at(-1)],
     );
   }

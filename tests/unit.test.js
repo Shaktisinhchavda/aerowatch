@@ -120,6 +120,11 @@ test("analyst gives evidence for first, peak and last", () => {
     answer(sample, "when were the most cars visible?").refs,
     [1, 212, 503],
   );
+  assert.match(
+    answer(sample, "When were they seen?", "car").text,
+    /car detected in 503/,
+  );
+  assert.match(answer(sample, "Did you see a dog?").text, /cannot check/);
   assert.equal(answer(sample, "what was in frame 121?").refs[0], 121);
   assert.match(answer(sample, "Did you see any people?").text, /No matching/);
 });

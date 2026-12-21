@@ -76,6 +76,18 @@ try {
   if (!process.env.SMOKE) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await click("#upload");
+    await page.setInputFiles("#file", {
+      name: "broken.mp4",
+      mimeType: "video/mp4",
+      buffer: Buffer.from("broken"),
+    });
+    await click("#importForm .primary");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#toast").textContent.includes("MP4") &&
+        document.querySelector("#name").textContent.includes("North"),
+    );
+    await click("#upload");
     await page.setInputFiles("#file", process.env.CLIP || "tests/approach.mp4");
     await page.setInputFiles("#sensor", {
       name: "flight.csv",
@@ -85,12 +97,18 @@ try {
       ),
     });
     await click("#importForm .primary");
+    await page.waitForTimeout(2000);
+    console.log(
+      await page.innerText("#name"),
+      await page.innerText("#state"),
+      await page.innerText("#toast"),
+    );
     await page.waitForFunction(
       () =>
         document.querySelector("#status").textContent === "Indexed" &&
         !document.querySelector("#name").textContent.includes("North"),
       null,
-      { timeout: 300000 },
+      { timeout: 60000 },
     );
     console.log(
       await page.innerText("#counts"),

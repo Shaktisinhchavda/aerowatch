@@ -30,7 +30,6 @@ import {
   summary,
   answer,
   kinds,
-  round,
   peak,
 } from "./agent.js";
 const icons = {
@@ -90,6 +89,7 @@ const notify = (t) => {
 const btn = (id, text) =>
   '<button data-frame="' + id + '">' + text + "</button>";
 function view(key) {
+  if (!a && key !== "library") return;
   for (const id of ["review", "evidence", "library"]) $(id).hidden = key !== id;
   document
     .querySelectorAll("[data-view]")
@@ -97,14 +97,17 @@ function view(key) {
   if (key !== "review") video.pause();
   if (key === "library")
     library().catch(() => notify("Browser storage unavailable."));
-  if (key === "evidence") {
+  if (key === "evidence" && a) {
     page = 0;
     filter();
   }
   if (key === "review") draw();
   window.scrollTo(0, 0);
 }
+let lastSubject;
 function setRun(data) {
+  $("review").inert = false;
+  lastSubject = undefined;
   $("askForm").querySelector("button").disabled = false;
   if (url) URL.revokeObjectURL(url);
   if (model) {
@@ -149,6 +152,7 @@ async function demo() {
     fetch("./lot.json").then((r) => r.json()),
     fetch("./telemetry.csv").then((r) => r.text()),
   ]);
+  if (worker) return;
   setRun({
     key: "demo",
     name: "North parking lot",
@@ -308,7 +312,11 @@ function panel() {
 function render() {
   $("progress").hidden = !worker;
   document.querySelector("[data-view=library]").disabled = !!worker;
-  $("status").textContent = worker ? "Analyzing" : "Indexed";
+  $("status").textContent = worker
+    ? "Analyzing"
+    : run.partial
+      ? "Partial index"
+      : "Indexed";
   for (const id of ["export", "upload", "ask", "save"])
     $(id).disabled = !!worker || !a.frames.length;
   $("save").hidden = !!run.demo;
@@ -473,13 +481,25 @@ $("upload").onclick = () => {
   video.pause();
   $("importer").showModal();
 };
+let timeout, previousRun;
+function watchWorker() {
+  clearTimeout(timeout);
+  timeout = setTimeout(
+    () => finish("No frame progress for 90 seconds. Try a shorter H.264 clip."),
+    90000,
+  );
+}
 function finish(error) {
+  clearTimeout(timeout);
+  const fallback = previousRun;
+  previousRun = null;
   worker?.terminate();
   worker = null;
   if (error) {
     notify(error);
     if (!a.frames.length) {
-      demo();
+      if (fallback) setRun(fallback);
+      else demo();
       return;
     }
     run.partial = true;
@@ -499,7 +519,9 @@ $("importForm").onsubmit = async (e) => {
       throw Error("Choose a telemetry file under 1 MB.");
     const telemetry = parseTelemetry(csv ? await csv.text() : "");
     $("importer").close();
+    previousRun = run;
     worker = new Worker("./vision.js");
+    watchWorker();
     setRun({
       key: crypto.randomUUID(),
       blob,
@@ -514,6 +536,7 @@ $("importForm").onsubmit = async (e) => {
     const progress = document.querySelector("progress");
     progress.removeAttribute("value");
     worker.onmessage = ({ data }) => {
+      watchWorker();
       if (data.error) return finish(data.error);
       if (data.total) progress.max = data.total;
       if (data.done) return finish();
@@ -540,7 +563,8 @@ $("importForm").onsubmit = async (e) => {
     worker.postMessage(blob);
   } catch (e) {
     $("importer").close();
-    notify(e.message);
+    if (worker) finish(e.message);
+    else notify(e.message);
   }
 };
 $("save").onclick = async () => {
@@ -708,7 +732,8 @@ $("askForm").onsubmit = (e) => {
   e.preventDefault();
   if ($("askForm").querySelector("button").disabled) return;
   const question = $("question").value,
-    result = answer(a, question);
+    result = answer(a, question, lastSubject);
+  lastSubject = result.subject;
   function present(result) {
     $("reply").innerHTML =
       "<b>" +
@@ -756,17 +781,13 @@ $("askForm").onsubmit = (e) => {
       const suggested = Object.hasOwn(routes, code)
         ? answer(a, routes[code])
         : null;
-      if (result.tool === "Help" && suggested) present(suggested);
+
       $("reason").textContent =
         "Qwen2.5 · " +
         (suggested
           ? "Suggested lookup: " + suggested.tool
           : "No supported lookup selected");
-      if (
-        suggested &&
-        result.tool !== "Help" &&
-        suggested.tool !== result.tool
-      ) {
+      if (suggested && suggested.tool !== result.tool) {
         const b = document.createElement("button");
         b.textContent = "See " + suggested.tool.toLowerCase();
         b.onclick = () => present(suggested);
@@ -777,12 +798,21 @@ $("askForm").onsubmit = (e) => {
   };
   model.postMessage({
     question,
-
     base: new URL("./", location.href).href,
   });
 };
 paintIcons();
+$("llm").onchange = () => {
+  if (!$("llm").checked) {
+    model?.terminate();
+    model = null;
+    $("reason").replaceChildren();
+    $("askForm").querySelector("button").disabled = false;
+  }
+};
+$("review").inert = true;
 demo().catch((e) => {
   console.error(e);
+  $("review").inert = false;
   notify("Could not load the sample flight. Refresh or choose a video.");
 });
