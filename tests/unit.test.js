@@ -1,0 +1,128 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  Analyst,
+  parseTelemetry,
+  clock,
+  answer,
+  summary,
+  inside,
+  peak,
+} from "../src/agent.js";
+import { iou } from "../src/boxes.js";
+const box = (x = 0.1, kind = "person", score = 0.9) => ({
+  kind,
+  score,
+  rect: [x, 0.1, 0.2, 0.3],
+});
+function add(a, t, boxes = [box()]) {
+  return a.ingest({ id: a.frames.length + 1, t, boxes });
+}
+const zone = [0.2, 0, 0.6, 1];
+test("clock is millisecond based", () =>
+  assert.equal(clock(61.021), "01:01.021"));
+test("bounding overlap and zone boundaries", () => {
+  assert.equal(iou([0, 0, 1, 1], [0, 0, 0.5, 0.5]), 0.25);
+  assert.ok(inside(box().rect, zone));
+});
+test("bad telemetry is rejected", () => {
+  for (const row of [
+    "1,0,0,,15",
+    "0,92,0,12,50",
+    "0,0,0,2,110",
+    "0,0,0,2,30\n0,0,0,3,30",
+  ])
+    assert.throws(() =>
+      parseTelemetry(
+        "seconds,latitude,longitude,altitude_m,battery_pct\n" + row,
+      ),
+    );
+});
+test("flight readings expire, do not look ahead, deduplicate and re-arm", () => {
+  const a = new Analyst({
+    telemetry: [
+      { t: 1, bat: 20, alt: 105 },
+      { t: 4, bat: 20, alt: 102 },
+      { t: 10, bat: 21, alt: 0 },
+      { t: 11, bat: 19, alt: 7 },
+    ],
+  });
+  assert.equal(add(a, 0).telemetry, null);
+  for (const t of [1, 4]) add(a, t);
+  assert.equal(a.alerts.length, 2);
+  assert.equal(add(a, 9.1).telemetry, null);
+  add(a, 10);
+  add(a, 11);
+  assert.equal(a.alerts.length, 3);
+});
+test("dwell alert fires once and long gaps break continuity", () => {
+  const a = new Analyst({ zone, dwell: 1 });
+  for (const t of [0, 0.5, 1, 1.5, 2.1]) add(a, t);
+  assert.deepEqual(
+    a.alerts.map((e) => e.t),
+    [1],
+  );
+  assert.equal(a.tracks.length, 2);
+});
+test("zone crossings require prior outside evidence", () => {
+  const a = new Analyst({ zone });
+  add(a, 0, [box(0.07)]);
+  add(a, 0.1, [box(0.11)]);
+  add(a, 0.2, [box(0.12)]);
+  assert.equal(a.entries.length, 1);
+  assert.equal(a.tracks.length, 1);
+});
+test("two people cannot share a track in the same frame", () => {
+  const a = new Analyst();
+  add(a, 0);
+  add(a, 0.2, [box(), box(0.11)]);
+  assert.equal(a.tracks.length, 2);
+});
+test("low scores do not discard empty frames", () => {
+  const a = new Analyst();
+  add(a, 0, [box(0.2, "car", 0.4)]);
+  assert.equal(a.frames.length, 1);
+  assert.equal(a.tracks.length, 0);
+  assert.throws(() => add(a, 0));
+  assert.equal(a.frames.length, 1);
+});
+test("search combines track, time and object on the same box", () => {
+  const a = new Analyst();
+  add(a, 0, [box(), { ...box(0.5, "truck"), color: "blue" }]);
+  assert.equal(a.search({ kind: "person", color: "blue" }).length, 0);
+  assert.equal(a.search({ kind: "truck", track: 2, to: 0 }).length, 1);
+  assert.match(answer(a, "blue truck").text, /truck detected/);
+  assert.match(answer(a, "who is the owner?").text, /cannot verify/);
+});
+const sample = new Analyst({
+  zone: [0.4, 0.42, 0.6, 0.6],
+  dwell: 5,
+  telemetry: parseTelemetry(readFileSync("public/telemetry.csv", "utf8")),
+});
+JSON.parse(readFileSync("public/lot.json")).forEach((f) => sample.ingest(f));
+test("actual sample covers every frame and preserves ordering", () => {
+  assert.equal(sample.frames.length, 503);
+  assert.equal(sample.frames[0].boxes.length, 6);
+  assert.equal(sample.search({ from: 10, to: 11, kind: "car" }).length, 25);
+  assert.equal(peak(sample.frames).best, 7);
+});
+test("real sample alert links are reproducible", () => {
+  assert.deepEqual(
+    sample.alerts.map((a) => a.id),
+    [121, 216, 385],
+  );
+  assert.deepEqual(answer(sample, "battery alert").refs, [385]);
+  assert.match(summary(sample), /2 zone alerts and 1 flight warning/);
+});
+test("analyst gives evidence for first, peak and last", () => {
+  assert.deepEqual(
+    answer(sample, "when were the most cars visible?").refs,
+    [1, 212, 503],
+  );
+  assert.equal(answer(sample, "what was in frame 121?").refs[0], 121);
+  assert.match(answer(sample, "Did you see any people?").text, /No matching/);
+});
+
+test("summary overrides generic flight wording", () =>
+  assert.equal(answer(sample, "Summarize the flight.").tool, "Patrol summary"));

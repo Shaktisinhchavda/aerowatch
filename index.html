@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#101923" />
+    <title>AeroWatch · Flight review</title>
+    <link rel="icon" href="./mark.svg" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="./"><img src="./mark.svg" alt="" />AeroWatch</a>
+        <nav>
+          <button data-view="review" class="on">
+            <i data-lucide="panels-top-left"></i>Review</button
+          ><button data-view="evidence">
+            <i data-lucide="layers"></i>Frame index</button
+          ><button data-view="library">
+            <i data-lucide="folder"></i>Library
+          </button>
+        </nav>
+        <button class="primary" id="upload">
+          <i data-lucide="plus"></i>New analysis
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="review">
+        <div class="heading">
+          <div>
+            <div class="eyebrow" id="source">
+              SAMPLE FLIGHT &nbsp; / &nbsp; DRONE FOOTAGE
+            </div>
+            <h1 id="name">North parking lot</h1>
+          </div>
+          <div class="actions">
+            <button id="save"><i data-lucide="bookmark"></i>Save locally</button
+            ><button id="export"><i data-lucide="download"></i>Export</button>
+          </div>
+        </div>
+        <div id="progress" hidden>
+          <div id="state"></div>
+          <progress></progress><button id="cancel">Cancel</button>
+        </div>
+        <div class="columns">
+          <div>
+            <article class="player">
+              <div id="stage">
+                <video id="video" muted playsinline preload="auto"></video
+                ><canvas id="overlay"></canvas><span id="frameNo"></span
+                ><span id="live"></span>
+              </div>
+              <div class="timeline">
+                <div id="pins"></div>
+                <input
+                  aria-label="Playback position"
+                  id="seek"
+                  type="range"
+                  min="0"
+                  max="1"
+                  value="0"
+                  step=".001"
+                />
+              </div>
+              <div class="controls">
+                <button id="play" title="Play or pause">
+                  <i data-lucide="play"></i></button
+                ><button id="back" title="Previous frame">
+                  <i data-lucide="skip-back"></i></button
+                ><button id="forward" title="Next frame">
+                  <i data-lucide="skip-forward"></i></button
+                ><span id="time"></span>
+                <select id="speed" aria-label="Playback speed">
+                  <option>0.5×</option>
+                  <option selected>1×</option>
+                  <option>2×</option></select
+                ><button
+                  id="boxes"
+                  title="Show or hide detections"
+                  class="active"
+                >
+                  <i data-lucide="scan"></i></button
+                ><button id="full" title="Fullscreen">
+                  <i data-lucide="maximize"></i>
+                </button>
+              </div>
+            </article>
+            <article class="flight">
+              <div class="bar">
+                <h3><i data-lucide="radio"></i>Flight telemetry</h3>
+                <span class="pill" id="telemetryType"></span>
+              </div>
+              <div id="readings"></div>
+            </article>
+          </div>
+          <article class="panel">
+            <div class="bar">
+              <h2><i data-lucide="scan-eye"></i>Flight analyst</h2>
+              <span id="status" class="pill"></span>
+            </div>
+            <div class="recap" id="summary"></div>
+            <div id="counts"></div>
+            <div class="tabs">
+              <button data-panel="alerts" class="on">
+                Alerts <span id="badge"></span></button
+              ><button data-panel="objects">In frame</button
+              ><button data-panel="logs">Track log</button>
+            </div>
+            <div id="items"></div>
+            <button class="ask" id="ask">
+              <i data-lucide="messages-square"></i>Ask about this flight<i
+                data-lucide="arrow-up-right"
+              ></i>
+            </button>
+          </article>
+        </div>
+        <article class="rules">
+          <div>
+            <h3><i data-lucide="scan-line"></i>Watch zone</h3>
+            <p id="zoneText"></p>
+          </div>
+          <div class="actions">
+            <button id="edit">Draw zone</button
+            ><button id="settings">
+              <i data-lucide="sliders-horizontal"></i>Rules
+            </button>
+          </div>
+        </article>
+        <p id="notice"></p>
+      </section>
+      <section id="evidence" hidden>
+        <div class="heading">
+          <div>
+            <div class="eyebrow" id="indexName"></div>
+            <h1>Frame index</h1>
+          </div>
+          <button id="csv">Download CSV</button>
+        </div>
+        <article>
+          <form id="filters">
+            <label
+              >Object<select id="kind">
+                <option value="">All objects</option>
+              </select></label
+            ><label
+              >Estimated color<select id="color">
+                <option value="">All colors</option>
+                <option>red</option>
+                <option>blue</option>
+                <option>white</option>
+                <option>gray</option>
+                <option>dark</option>
+              </select></label
+            ><label
+              >From (s)<input
+                type="number"
+                min="0"
+                step="any"
+                id="from" /></label
+            ><label
+              >To (s)<input type="number" min="0" step="any" id="to" /></label
+            ><label>Track ID<input type="number" min="1" id="track" /></label
+            ><button type="reset">Clear</button>
+          </form>
+          <div class="bar">
+            <b id="total"></b>
+            <div class="actions">
+              <button id="prev">Previous</button><button id="next">Next</button>
+            </div>
+          </div>
+          <div id="results"></div>
+        </article>
+      </section>
+      <section id="library" hidden>
+        <div class="heading">
+          <div>
+            <div class="eyebrow">ON THIS DEVICE</div>
+            <h1>Flight library</h1>
+          </div>
+        </div>
+        <p>
+          Saved videos, indexes and telemetry stay in this browser until deleted
+          or browser storage is cleared.
+        </p>
+        <article id="saved"></article>
+      </section>
+      <footer>
+        <span>YOLOv8n · VisDrone &nbsp; / &nbsp; On-device inference</span>
+        <div>
+          <a href="./report.pdf" target="_blank">Project report ↗</a> &nbsp;
+          <a
+            href="https://github.com/Shaktisinhchavda/aerowatch"
+            target="_blank"
+            rel="noopener"
+            >GitHub ↗</a
+          >
+        </div>
+      </footer>
+    </main>
+    <dialog id="importer">
+      <form id="importForm">
+        <div class="bar">
+          <h2>Analyze flight</h2>
+          <button type="button" data-close>✕</button>
+        </div>
+        <div class="body">
+          <p>
+            Video stays on your device. Each frame is analyzed locally, which
+            can take several minutes. Start with a short clip.
+          </p>
+          <label
+            >Drone footage · MP4, H.264<input
+              id="file"
+              type="file"
+              accept="video/mp4,.mp4"
+              required /></label
+          ><small>Up to 120 seconds, 7,200 frames, 4K and 200 MB.</small>
+          <label
+            >Flight telemetry · optional CSV<input
+              type="file"
+              accept=".csv"
+              id="sensor" /></label
+          ><a href="./telemetry.csv" download>Download CSV example</a>
+          <p>
+            No telemetry? Visual analysis still works. Draw a watch zone on the
+            video to activate presence alerts.
+          </p>
+          <button class="primary">Start analysis</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="rules">
+      <form id="ruleForm">
+        <div class="bar">
+          <h2>Detection rules</h2>
+          <button type="button" data-close>✕</button>
+        </div>
+        <div class="body">
+          <label
+            >Minimum detector confidence (%)<input
+              id="threshold"
+              type="number"
+              min="40"
+              max="95"
+              required /></label
+          ><label
+            >Continuous zone presence (seconds)<input
+              id="dwell"
+              type="number"
+              min="1"
+              max="120"
+              required
+          /></label>
+          <p>
+            An object center must stay inside the rectangle. Gaps over 0.5
+            seconds break a track. The zone is fixed to the image, so use a
+            stationary view to assess loitering.
+          </p>
+          <p>
+            Flight rules flag battery at or below 20% in flight and altitude
+            above 100 m. Missing readings expire after 5 seconds.
+          </p>
+          <div class="actions">
+            <button type="button" id="clearZone">Remove zone</button
+            ><button class="primary">Apply rules</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="chat">
+      <div class="bar">
+        <h2>Ask flight analyst</h2>
+        <button data-close>✕</button>
+      </div>
+      <div class="body">
+        <div id="prompts"></div>
+        <form id="askForm">
+          <input
+            maxlength="200"
+            required
+            id="question"
+            placeholder="Ask about an object, alert or time…"
+            aria-label="Question"
+          /><button class="primary">Ask</button>
+        </form>
+        <div id="reply" aria-live="polite"></div>
+        <label class="check"
+          ><input type="checkbox" id="llm" /> Use Qwen2.5 to select a
+          lookup</label
+        ><small
+          >Optional 786 MB model from Hugging Face. The model reads your
+          question locally. Answers come from the frame index.</small
+        >
+        <div id="reason" aria-live="polite"></div>
+      </div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

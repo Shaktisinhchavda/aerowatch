@@ -1,0 +1,11 @@
+node_modules
+dist
+public/vision.js
+*.log
+*.png
+.env*
+tmp/
+playwright-report/
+test-results/
+__pycache__/
+public/wasm/
