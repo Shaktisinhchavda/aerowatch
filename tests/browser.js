@@ -16,7 +16,7 @@ page.on("console", (m) => {
 const click = (s) => page.locator(s).click();
 const wait = async (s) => page.waitForSelector(s, { timeout: 50000 });
 try {
-  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.goto(url + "?clip=lot", { waitUntil: "domcontentloaded" });
   await wait("#items .event");
   await page.waitForFunction(
     () => document.querySelector("video").readyState >= 2,
@@ -88,6 +88,7 @@ try {
         document.querySelector("#name").textContent.includes("North"),
     );
     await click("#upload");
+    await page.selectOption("#camera", "drone");
     await page.setInputFiles("#file", process.env.CLIP || "tests/approach.mp4");
     await page.setInputFiles("#sensor", {
       name: "flight.csv",
@@ -125,18 +126,18 @@ try {
     await page.reload();
     await wait("#items .event");
     await click("[data-view=library]");
-    await wait("#saved .saved:nth-child(4)");
+    await wait("#saved .saved:nth-child(7)");
     await click("#historyForm button");
     await wait("#prior button");
     assert.match(await page.innerText("#prior"), /frames/);
-    await click("#saved .saved:nth-child(4) button:first-child");
+    await click("#saved .saved:nth-child(7) button:first-child");
     await wait("#items .event");
     assert.match(await page.innerText("#items"), /Low battery/);
     await click("[data-view=library]");
     page.once("dialog", (dialog) => dialog.accept());
-    await click("#saved .saved:nth-child(4) button:last-child");
+    await click("#saved .saved:nth-child(7) button:last-child");
     await page.waitForFunction(
-      () => document.querySelectorAll(".saved").length === 3,
+      () => document.querySelectorAll(".saved").length === 6,
     );
     console.log(
       "PASS H.264 decode, inference, telemetry, local persistence, delete",

@@ -143,8 +143,12 @@ function setRun(data) {
   $("name").textContent = run.name;
   $("indexName").textContent = run.name;
   $("source").textContent = run.demo
-    ? "SAMPLE FLIGHT  /  DRONE FOOTAGE"
-    : "LOCAL VIDEO  /  ON DEVICE";
+    ? "PRE-INDEXED  /  " +
+      (run.ground ? "GROUND CAMERA · YOLO11n" : "DRONE · YOLOv8n")
+    : "ON DEVICE  /  " +
+      (run.ground ? "GROUND CAMERA · YOLO11n" : "DRONE · YOLOv8n");
+  $("rerun").hidden = $("downloadClip").hidden = !run.clip;
+  if (run.clip) $("downloadClip").href = "./" + run.clip + ".mp4";
   $("notice").innerHTML = run.demo
     ? 'Real drone footage by <a href="https://www.pexels.com/video/aerial-footage-of-a-parking-lot-5957716/" target="_blank" rel="noopener">Sergey Rudakov via Pexels ↗</a>. Illustrative flight readings and watch zone. The camera rotates, so zone events require review.'
     : "No upload to a server. Save locally to reopen on this device. Check results against the source video.";
@@ -177,7 +181,7 @@ let simId = 1,
   simTimer,
   request = 0;
 const when = (t) => timeOf(a, t) || clock(t);
-async function demo(key = "lot") {
+async function demo(key = "delivery") {
   pauseSim();
   const token = ++request;
   const ex = examples[key];
@@ -191,15 +195,16 @@ async function demo(key = "lot") {
     key,
     clip: key,
     name: ex.name,
+    ground: !!ex.ground,
     raw: frames,
     demo: true,
     zone: ex.zone,
     dwell: ex.dwell,
     threshold: ex.threshold,
     telemetry,
-    overview: ex.overview,
+    overview: ex.ground ? undefined : ex.overview,
   });
-  if (key === "gate") {
+  if (!a.alerts.length || key === "gate") {
     mode = "logs";
     panel();
   }
@@ -407,7 +412,7 @@ function panel() {
 }
 function render() {
   feed(a);
-  for (const id of ["sample", "scenario", "simulate"])
+  for (const id of ["sample", "scenario", "simulate", "rerun"])
     $(id).disabled = !!worker;
   $("incidentReport").disabled = !!worker;
   $("progress").hidden = !worker;
@@ -638,8 +643,30 @@ $("cancel").onclick = () =>
   finish("Analysis stopped. Completed frames retained if available.");
 $("importForm").onsubmit = async (e) => {
   e.preventDefault();
-  const blob = $("file").files[0],
-    csv = $("sensor").files[0];
+  analyze(
+    $("file").files[0],
+    $("sensor").files[0],
+    $("camera").value === "ground",
+  );
+};
+$("rerun").onclick = async () => {
+  const original = run;
+  $("rerun").disabled = true;
+  try {
+    const response = await fetch("./" + original.clip + ".mp4");
+    if (!response.ok) throw Error("Video download failed.");
+    const file = new File([await response.blob()], original.clip + ".mp4", {
+      type: "video/mp4",
+    });
+    if (original === run && !worker)
+      await analyze(file, null, original.ground, original);
+  } catch (e) {
+    notify(e.message);
+  } finally {
+    $("rerun").disabled = !!worker;
+  }
+};
+async function analyze(blob, csv, ground, preset = {}) {
   try {
     if (csv?.size > 1024 * 1024)
       throw Error("Choose a telemetry file under 1 MB.");
@@ -654,11 +681,14 @@ $("importForm").onsubmit = async (e) => {
       raw: [],
       name: blob.name,
       telemetry,
-      zone: null,
-      threshold: 0.6,
-      dwell: 10,
+      ground,
+      zone: preset.zone ?? null,
+      restricted: !!preset.restricted,
+      threshold: preset.threshold ?? 0.6,
+      dwell: preset.dwell ?? 10,
     });
-    $("state").textContent = "Opening video and loading YOLOv8n…";
+    $("state").textContent =
+      "Opening video and loading " + (ground ? "YOLO11n" : "YOLOv8n") + "…";
     const progress = document.querySelector("progress");
     progress.removeAttribute("value");
     worker.onmessage = ({ data }) => {
@@ -686,13 +716,13 @@ $("importForm").onsubmit = async (e) => {
     };
     worker.onerror = (e) =>
       finish(e.message || "Video analysis failed. Try Chrome or Edge.");
-    worker.postMessage(blob);
+    worker.postMessage({ blob, ground });
   } catch (e) {
     $("importer").close();
     if (worker) finish(e.message);
     else notify(e.message);
   }
-};
+}
 $("save").onclick = async () => {
   try {
     await (await db()).put("runs", run);
@@ -723,7 +753,7 @@ async function library() {
     list.append(div);
   }
   for (const [key, ex] of Object.entries(examples))
-    row(ex.name + " · Sample flight", () => demo(key));
+    row(ex.name + " · Video", () => demo(key));
   for (const k of keys) {
     const item = await store.get("runs", k);
     row(
@@ -948,7 +978,8 @@ $("llm").onchange = () => {
   }
 };
 $("review").inert = true;
-demo().catch((e) => {
+const initial = new URLSearchParams(location.search).get("clip");
+demo(Object.hasOwn(examples, initial) ? initial : "delivery").catch((e) => {
   console.error(e);
   $("review").inert = false;
   notify("Could not load the sample flight. Refresh or choose a video.");

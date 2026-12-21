@@ -159,3 +159,22 @@
 #prior button {
   overflow-wrap: anywhere;
 }
+#downloadClip {
+  font-size: 13px;
+  color: #086551;
+  font-weight: 600;
+}
+#camera {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+@media (max-width: 720px) {
+  #launch #rerun {
+    font-size: 12px;
+    padding: 8px;
+  }
+  #downloadClip {
+    text-align: center;
+  }
+}

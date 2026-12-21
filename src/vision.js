@@ -5,7 +5,7 @@ ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = new URL("./wasm/", location.href).href;
 const fail = (error) => postMessage({ error: error.message || String(error) });
 const pause = () => new Promise((r) => setTimeout(r, 0));
-async function processVideo(blob) {
+async function processVideo(blob, ground = false) {
   if (typeof VideoDecoder === "undefined")
     throw Error(
       "Video decoding unavailable. Try current Chrome or Edge over HTTPS.",
@@ -50,7 +50,7 @@ async function processVideo(blob) {
     throw Error("H.264 decoding unavailable on this device.");
   postMessage({ total: samples.length });
   const model = await ort.InferenceSession.create(
-    new URL("./vis.onnx", location.href).href,
+    new URL(ground ? "./ground.onnx" : "./vis.onnx", location.href).href,
     { executionProviders: ["wasm"] },
   );
   const ctx = new OffscreenCanvas(640, 384).getContext("2d", {
@@ -64,7 +64,7 @@ async function processVideo(blob) {
     try {
       first ??= frame.timestamp;
       const t = (frame.timestamp - first) / 1e6;
-      const boxes = await detect(model, ort, ctx, frame);
+      const boxes = await detect(model, ort, ctx, frame, ground);
       postMessage({ frame: { t: +t.toFixed(6), boxes, id: ++count } });
     } finally {
       frame.close();
@@ -116,4 +116,5 @@ async function processVideo(blob) {
     await model.release();
   }
 }
-onmessage = ({ data }) => processVideo(data).catch(fail);
+onmessage = ({ data }) =>
+  processVideo(data.blob || data, data.ground).catch(fail);

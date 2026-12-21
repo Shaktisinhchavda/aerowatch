@@ -320,7 +320,7 @@ export function summary(a) {
           (stable.length ? list(stable) + " activity" : "brief sightings") +
           " with up to " +
           best +
-          " objects in one frame"
+          (best === 1 ? " object in one frame" : " objects in one frame")
         : "No objects passed the confidence threshold")) +
     ", and the analyst logged " +
     (list(details) || "no alerts") +
@@ -602,3 +602,4 @@ export function answer(a, question, previousKind) {
     "Help",
   );
 }
+

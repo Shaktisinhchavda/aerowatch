@@ -40,3 +40,25 @@ for (const threshold of [0.4, 0.5, 0.6, 0.7]) {
     }),
   );
 }
+
+// One manual person-presence label per whole second, starting at t=0.
+// The van is excluded because the driver behind glass is ambiguous.
+for (const [clip, truth] of [
+  ["delivery", "011111111110"],
+  ["door", "011111111111"],
+]) {
+  const rows = JSON.parse(readFileSync("public/" + clip + ".json"));
+  const missed = [],
+    extra = [];
+  let hits = 0,
+    clear = 0;
+  for (const [sec, expected] of [...truth].entries()) {
+    const frame = rows.find((f) => f.t === sec);
+    const found = frame.boxes.some(
+      (b) => b.kind === "person" && b.score >= 0.6,
+    );
+    if (expected === "1") found ? hits++ : missed.push(sec);
+    else found ? extra.push(sec) : clear++;
+  }
+  console.log(clip, { hits, clear, missed, extra });
+}

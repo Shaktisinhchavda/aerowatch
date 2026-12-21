@@ -207,3 +207,30 @@ test("confidence changes continuity on real footage", () => {
     );
   }
 });
+
+import { examples } from "../src/review.js";
+for (const [name, count, times] of [
+  ["delivery", 96, [5.125, 7.125]],
+  ["door", 96, [7.125]],
+  ["van", 94, []],
+]) {
+  test("real ground footage and zone alerts / " + name, () => {
+    const raw = JSON.parse(readFileSync("public/" + name + ".json"));
+    const a = new Analyst(examples[name]);
+    assert.equal(raw.length, count);
+    raw.forEach((frame, i) => {
+      assert.equal(frame.t, i / 8);
+      a.ingest(frame);
+    });
+    assert.deepEqual(
+      a.alerts.map((x) => x.t),
+      times,
+    );
+    assert.ok(a.alerts.every((x) => x.title === "Person dwelling in zone"));
+    assert.ok(
+      raw.some((f) =>
+        f.boxes.some((b) => b.kind === "person" && b.score >= 0.6),
+      ),
+    );
+  });
+}

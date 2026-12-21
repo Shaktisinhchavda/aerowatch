@@ -2,14 +2,14 @@
 
 [Open the app](https://shaktisinhchavda.github.io/aerowatch/) · [Read the report](https://shaktisinhchavda.github.io/aerowatch/report.pdf)
 
-A browser-based analyst for short, real drone recordings. Inspect detections against the original video, review zone and flight warnings, and ask questions that link to exact frames. No account, server-side upload or API key.
+A browser-based analyst for short, real ground-camera and drone recordings. Inspect detections against the original video, review zone and flight warnings, and ask questions that link to exact frames. No account, server-side upload or API key.
 
 ## Try it in 60 seconds
 
-1. Play the sample. It is a real aerial clip with a precomputed index. Select the first alert to seek to frame 121. The amber rectangle is a screen-space watch zone.
-2. Ask “When were the most cars visible?” Select frame 212 and inspect the results. A peak count is a single frame estimate. It does not count unique visitors.
-3. Filter **Frame index** to car, from 10 to 11 seconds. The inclusive range returns 25 frames. Download CSV or select any row.
-4. Choose **New analysis** and select a short H.264 MP4. Try [this second drone clip](tests/approach.mp4) and optionally [the example telemetry](public/telemetry.csv). Analysis starts on the device. A high-resolution clip can take longer to process than its playback duration.
+1. Open **Residential gate** and select the first presence alert. A four-second watch rule fires at 5.125 seconds. Review the footage before drawing conclusions about intent.
+2. Choose **Analyze video again** to decode the MP4 and run inference locally without the cached index. The selected watch zone and confidence carry over. This run uses video only.
+3. Filter **Frame index** by person, or ask “When were people visible?” Check the results against the frames.
+4. Choose **New analysis** and select a short H.264 MP4. Choose Aerial for [this drone clip](tests/approach.mp4) and optionally [the example telemetry](public/telemetry.csv). Analysis starts on the device. A high-resolution clip can take longer to process than its playback duration.
 5. Draw a rectangle over a fixed view, adjust dwell time under Rules and review any warnings. Save locally to persist the recording, telemetry and index in IndexedDB. Export downloads a JSON report without video. Delete saved flights in Library.
 
 ## Replay and investigate
@@ -20,7 +20,7 @@ The real video selector also contains **Sidewalk presence** (compare 50% and 60%
 
 ## System
 
-MP4Box demuxes H.264. WebCodecs emits frames in presentation order in a Web Worker. Each frame is letterboxed to 640 × 384 and passed through YOLOv8n trained on VisDrone, exported to ONNX and executed using single-threaded WebAssembly. Class-agnostic suppression removes overlapping proposals above IoU 0.5. A central color estimate is available for vehicles. Candidate boxes above 40% are retained so changing the default 60% cutoff does not require another inference pass.
+MP4Box demuxes H.264. WebCodecs emits frames in presentation order in a Web Worker. Each frame is letterboxed to 640 × 384 and passed through YOLO11n trained on COCO for ground cameras or YOLOv8n trained on VisDrone for aerial footage, exported to ONNX and executed using single-threaded WebAssembly. Class-agnostic suppression removes overlapping proposals above IoU 0.5. A central color estimate is available for vehicles. Candidate boxes above 40% are retained so changing the default 60% cutoff does not require another inference pass.
 
 The analyst associates same-class boxes greedily at IoU above 0.2 with up to 0.5 s between observations. It emits track logs, outside-to-inside crossings, one dwell alert per continuous stay, and flight warnings at battery ≤20% while airborne or altitude >100 m. Optional CSV is strictly ordered by elapsed seconds. Only the last known reading at or before a frame is used, expiring after five seconds. Indexed frames include empty frames and unrounded presentation timestamps to microsecond precision.
 
@@ -63,3 +63,15 @@ The browser suites use localhost:4174 or the URL environment variable. To run fr
 - [Sergey Rudakov, Pexels 5957716](https://www.pexels.com/video/aerial-footage-of-a-parking-lot-5957716/) supplies the parking lot clip. [Altaf Shah, Pexels 9222237](https://www.pexels.com/video/an-aerial-view-of-a-parking-lot-with-cars-9222237/) supplies the short validation clip. Both are transcoded excerpts under the [Pexels license](https://www.pexels.com/license/). Sample telemetry is fictional.
 - [VisDrone YOLOv8n weights](https://huggingface.co/dronefreak/visdrone-yolov8n), [Ultralytics](https://github.com/ultralytics/ultralytics), [ONNX Runtime](https://github.com/microsoft/onnxruntime), [Qwen2.5 ONNX](https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct), MP4Box.js, Transformers.js, Lucide and Inter.
 - Project code and the detector graph use AGPL-3.0. Third-party assets and packages retain their own licenses.
+
+## Real video evaluation
+
+The following Pexels stock recordings are short H.264 excerpts at 8 fps. Each has a downloadable MP4 inside the viewer. These are ordinary deliveries, with no telemetry or allegations of wrongdoing. The ground camera option uses [Ultralytics YOLO11n](https://github.com/ultralytics/ultralytics) exported at 384 × 640 under AGPL-3.0. It detects people and selected vehicles. It cannot identify a parcel exchange, authorization or intent.
+
+| Review | Source | Results at 60% confidence |
+| --- | --- | --- |
+| [Residential gate](https://shaktisinhchavda.github.io/aerowatch/?clip=delivery) | [Pexels 6994589](https://www.pexels.com/video/man-delivering-a-package-6994589/) | 96 frames, two presence alerts at 5.125 and 7.125 s |
+| [Front door](https://shaktisinhchavda.github.io/aerowatch/?clip=door) | [Pexels 7362658](https://www.pexels.com/video/delivery-man-walking-towards-a-house-7362658/) | 96 frames, one presence alert at 7.125 s |
+| [Driver exits](https://shaktisinhchavda.github.io/aerowatch/?clip=van) | [Pexels 6170426](https://www.pexels.com/video/a-delivery-man-stepping-out-of-a-white-van-6170426/) | 94 frames, no zone configured. The model labels the van as a truck. |
+
+Run `npm run evaluate` to compare the saved detections with manual presence labels at every whole second in the gate and door clips. People were detected in 17 of 21 positive frames, with no detections in three empty frames. Misses occur at seconds 1 and 10 at the gate, and 4 and 6 at the door. This small check measures whether anyone is visible. It does not validate counts, track identities, or general accuracy. With the preview server running on port 4174, use `node tests/ground.js` to run fresh inference in Chrome.

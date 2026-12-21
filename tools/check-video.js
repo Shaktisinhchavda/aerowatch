@@ -11,7 +11,7 @@ try {
     const start = Date.now();
     await page.setInputFiles("#file", file);
     const frames = await page.evaluate(
-      () =>
+      (ground) =>
         new Promise((resolve, reject) => {
           const w = new Worker("./vision.js"),
             rows = [];
@@ -32,8 +32,12 @@ try {
             }
           };
           w.onerror = (e) => reject(Error(e.message));
-          w.postMessage(document.querySelector("#file").files[0]);
+          w.postMessage({
+            blob: document.querySelector("#file").files[0],
+            ground,
+          });
         }),
+      process.env.CAMERA === "ground",
     );
     console.log(file, frames.length, (Date.now() - start) / 1000);
     await writeFile(

@@ -1,4 +1,14 @@
-const labels = [
+const groundLabels = [
+  "person",
+  "bicycle",
+  "car",
+  "motorcycle",
+  null,
+  "bus",
+  null,
+  "truck",
+];
+const aerialLabels = [
   "person",
   "person",
   "bicycle",
@@ -42,7 +52,8 @@ function shade(pixels, x, y, w, h) {
     ? best
     : null;
 }
-export async function detect(model, ort, ctx, frame) {
+export async function detect(model, ort, ctx, frame, ground = false) {
+  const labels = ground ? groundLabels : aerialLabels;
   const scale = Math.min(640 / frame.displayWidth, 384 / frame.displayHeight);
   const w = frame.displayWidth * scale,
     h = frame.displayHeight * scale,
@@ -59,11 +70,12 @@ export async function detect(model, ort, ctx, frame) {
     rgb[i + n] = pixels[4 * i + 1] / 255;
     rgb[i + n * 2] = pixels[4 * i + 2] / 255;
   }
-  const { boxes } = await model.run({
+  const { boxes, output0 } = await model.run({
     images: new ort.Tensor("float32", rgb, [1, 3, 384, 640]),
   });
-  const count = boxes.dims[2],
-    data = boxes.data,
+  const predictions = ground ? output0 : boxes;
+  const count = predictions.dims[2],
+    data = predictions.data,
     candidates = [];
   for (let i = 0; i < count; i++) {
     let score = 0.4,

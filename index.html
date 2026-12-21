@@ -28,21 +28,28 @@
     <main class="wrap">
       <section id="review">
         <div id="launch">
-          <span class="eyebrow">FLIGHT</span
-          ><select aria-label="Choose demonstration" id="sample">
+          <span class="eyebrow">VIDEO</span
+          ><select aria-label="Choose real footage" id="sample">
             <option value="" disabled>Choose real footage</option>
-            <option value="lot">North parking lot</option>
-            <option value="sidewalk">Sidewalk presence</option>
-            <option value="gate">Toll gate crossings</option></select
-          ><button id="simulate">Run simulation</button
+            <optgroup label="Ground camera">
+              <option value="delivery">Residential gate</option>
+              <option value="door">Front door approach</option>
+              <option value="van">Driver exits van</option>
+            </optgroup>
+            <optgroup label="Drone">
+              <option value="lot">North parking lot</option>
+              <option value="sidewalk">Sidewalk presence</option>
+              <option value="gate">Toll gate crossings</option>
+            </optgroup></select
+          ><button id="rerun" class="primary">Analyze video again</button>
+          <a id="downloadClip" download>Download MP4</a>
+          <button id="simulate">Run simulation</button
           ><select aria-label="Simulation scenario" id="scenario"></select>
         </div>
         <div class="heading">
           <div>
-            <div class="eyebrow" id="source">
-              SAMPLE FLIGHT &nbsp; / &nbsp; DRONE FOOTAGE
-            </div>
-            <h1 id="name">North parking lot</h1>
+            <div class="eyebrow" id="source">VIDEO REVIEW</div>
+            <h1 id="name">Loading footage…</h1>
           </div>
           <div class="actions">
             <button id="save"><i data-lucide="bookmark"></i>Save locally</button
@@ -108,7 +115,7 @@
           </div>
           <article class="panel">
             <div class="bar">
-              <h2><i data-lucide="scan-eye"></i>Flight analyst</h2>
+              <h2><i data-lucide="scan-eye"></i>Video analyst</h2>
               <span id="status" class="pill"></span>
             </div>
             <div class="recap" id="summary"></div>
@@ -121,7 +128,7 @@
             </div>
             <div id="items"></div>
             <button class="ask" id="ask">
-              <i data-lucide="messages-square"></i>Ask about this flight<i
+              <i data-lucide="messages-square"></i>Ask about this video<i
                 data-lucide="arrow-up-right"
               ></i>
             </button>
@@ -227,7 +234,10 @@
         <article id="saved"></article>
       </section>
       <footer>
-        <span>YOLOv8n · VisDrone &nbsp; / &nbsp; On-device inference</span>
+        <span
+          >YOLO11n · COCO &nbsp; / &nbsp; YOLOv8n · VisDrone &nbsp; / &nbsp;
+          On-device inference</span
+        >
         <div>
           <a href="./report.pdf" target="_blank">Project report ↗</a> &nbsp;
           <a
@@ -242,7 +252,7 @@
     <dialog id="importer">
       <form id="importForm">
         <div class="bar">
-          <h2>Analyze flight</h2>
+          <h2>Analyze video</h2>
           <button type="button" data-close>✕</button>
         </div>
         <div class="body">
@@ -251,7 +261,13 @@
             can take several minutes. Start with a short clip.
           </p>
           <label
-            >Drone footage · MP4, H.264<input
+            >Camera perspective<select id="camera">
+              <option value="ground">Ground / CCTV · YOLO11n</option>
+              <option value="drone">Aerial · YOLOv8n VisDrone</option>
+            </select></label
+          >
+          <label
+            >Video · MP4, H.264<input
               id="file"
               type="file"
               accept="video/mp4,.mp4"
@@ -319,7 +335,7 @@
     </dialog>
     <dialog id="chat">
       <div class="bar">
-        <h2>Ask flight analyst</h2>
+        <h2>Ask video analyst</h2>
         <button data-close>✕</button>
       </div>
       <div class="body">
