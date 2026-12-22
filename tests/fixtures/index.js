@@ -1,9 +1,17 @@
-// Test recordings: the app's samples plus three drone clips that are used only for testing.
+// Test recordings: the app's samples plus four clips that are used only for testing.
 // Their videos are not in the repository, only the detections and notes.
 import { existsSync, readFileSync } from "node:fs";
 import { examples } from "../../src/recordings.js";
 export const recordings = {
   ...examples,
+  delivery: {
+    ground: true,
+    name: "Residential gate",
+    overview: "Two people exchange a parcel across a gate",
+    zone: [0.18, 0.23, 0.62, 0.82],
+    dwell: 4,
+    threshold: 0.6,
+  },
   lot: {
     overview: "The camera rotates over parked vehicles",
     name: "North parking lot",

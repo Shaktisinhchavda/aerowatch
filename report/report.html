@@ -38,6 +38,7 @@ svg text { font-family: Inter; }
 <li>On <b>Front door approach</b>, choose “Why was the first alert raised, and does it need action?” and watch the steps. Click a time in the answer.</li>
 <li>Ask “What happened two seconds before the alert?”</li>
 <li>Say “Alert me if someone stays longer than 3 seconds” and approve the change it suggests.</li>
+<li>Open <b>Truck fire response</b>, filmed by a drone, and ask “How many fire engines are there?”</li>
 <li>Choose <b>Add recording</b> to run the whole pipeline on your own MP4.</li>
 </ol>
 <div class="box"><b>Main findings.</b> With Gemini the agent answered 13 of 13 test questions and 9 of 12 about footage it had never seen. A 4B model on a laptop managed 11 and 6. The most serious mistakes were citing a frame it had never opened and describing people who were not there. Both came from my prompts, which I changed. It can still miss small people seen from above. </div>
@@ -103,7 +104,7 @@ svg text { font-family: Inter; }
 
 </table>
 <h3>What the agent answered</h3>
-<p>Gemini’s answers from the evaluation in Experiment D, unedited. The sidewalk, toll gate and parking lot clips were used for development and testing. They are no longer samples in the app.</p>
+<p>Gemini’s answers from the evaluation in Experiment D, unedited. The sidewalk, toll gate, parking lot and residential gate clips were used for development and testing. They are no longer samples in the app.</p>
 <table style="break-inside:auto">
 <tr><th style="width:31%">Question</th><th style="width:27%">Steps it chose</th><th>Answer</th></tr>
 <tr><td>What happened two seconds before the alert?</td><td>Checked alerts, then Looked at 2 s before frame 58</td><td>A person wearing a red shirt and carrying a large red bag stood in front of the door 00:05.1.</td></tr>
@@ -162,6 +163,7 @@ svg text { font-family: Inter; }
 </table>
 <p><b>Invented and missed people.</b> In the local run, the notes described people in the campus clip, where I can find none. My prompt asked “how many people, what clothing”, which assumes there are some. The new prompt says many frames show nobody, and in the Gemini run no campus note described a person. The truck yard shows the other side: a worker stands by a trailer, the detector missed them, and both models answered that nobody was there. One of Gemini’s 24 notes did mention the worker, but the agent relied on the detector’s count. The two columns differ in prompt as well as model.</p>
 <p>Gemini’s summary also said a parked red car was driving. No rule covers weapons or masks, so the masked person raised no alert.</p>
+<p><b>A later fix, partly successful.</b> On the truck fire clip, only 6 of 17 notes mentioned the firefighters. I raised the image width from 640 to 1280 pixels and asked the model to look for very small people. Then 15 of 17 notes mentioned them, and seven frames of the campus clip still showed nobody. The truck yard worker is still missed in all 24 notes. The scores above are from before this change.</p>
 </section>
 
 <section>

@@ -12,16 +12,16 @@ export const examples = {
       "Pexels · Front door",
     ],
   },
-  delivery: {
-    ground: true,
-    name: "Residential gate",
-    overview: "Two people exchange a parcel across a gate",
-    zone: [0.18, 0.23, 0.62, 0.82],
-    dwell: 4,
+  fire: {
+    name: "Truck fire response",
+    overview: "Fire engines spray water on a smoking truck",
+    zone: null,
+    dwell: 5,
     threshold: 0.6,
+    reader: "gemini-3.5-flash-lite",
     credit: [
-      "https://www.pexels.com/video/man-delivering-a-package-6994589/",
-      "Pexels · Residential gate",
+      "https://www.pexels.com/video/aerial-view-of-firefighters-extinguishing-truck-fire-34004214/",
+      "Pexels · Truck fire",
     ],
   },
   van: {

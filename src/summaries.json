@@ -12,5 +12,12 @@
       "answer": "A man drives a white van, opens the door, exits holding a package, and walks away.",
       "model": "qwen3-vl:4b"
     }
+  },
+  "fire": {
+    "footage": true,
+    "answer": {
+      "answer": "Firefighters spray water on a smoking semi-trailer truck in a parking lot.",
+      "model": "gemini-3.5-flash-lite"
+    }
   }
 }

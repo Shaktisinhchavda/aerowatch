@@ -17,12 +17,13 @@ const cases = [
     { cited: [44, 54] }, // He steps out between these frames.
   ],
   ["van", "Was there a dog?", /\bno\b|not/i],
+  ["door", "Alert me if someone stays longer than 3 seconds.", /3|three/i],
+  ["fire", "How many fire engines are there?", /\b(3|three)\b/i],
   [
-    "delivery",
-    "Was something handed over at the gate?",
-    /yellow|package|envelope|parcel/i,
+    "fire",
+    "Are any people there, and what are they doing?",
+    /firefighter|people/i,
   ],
-  ["delivery", "Alert me if someone stays longer than 3 seconds.", /3|three/i],
 ];
 const only = process.argv.slice(2);
 const url = process.env.URL || "http://localhost:4174/";

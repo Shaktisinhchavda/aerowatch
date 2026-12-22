@@ -175,7 +175,7 @@ async function openSample(key) {
   ]);
   for (const f of frames)
     if (notes[f.id])
-      Object.assign(f, { note: notes[f.id], reader: "Qwen3-VL" });
+      Object.assign(f, { note: notes[f.id], reader: ex.reader || "Qwen3-VL" });
   if (worker || mine !== request) return;
   setRun({
     key: "saved-" + key,
@@ -754,6 +754,12 @@ function stopReading() {
   reading?.abort();
   reading = null;
 }
+// People seen from high up vanish at 640 pixels. The small local model cannot use more.
+async function noteImage(f) {
+  if (engine.type !== "gemini") return grab(f);
+  const large = await grab(f, null, 1280);
+  return large.length < 590000 ? large : grab(f);
+}
 // The agent picks which frames are worth a model call, reads them, then writes the summary.
 async function describe() {
   if (!engine.ready || reading || !a.frames.length) return;
@@ -782,7 +788,7 @@ async function describe() {
               {
                 role: "user",
                 text: "Describe this frame.",
-                images: [await grab(f)],
+                images: [await noteImage(f)],
               },
             ],
           },

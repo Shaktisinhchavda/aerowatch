@@ -149,7 +149,6 @@ test("confidence changes continuity on real footage", () => {
   }
 });
 
-import { examples } from "../src/recordings.js";
 import { recordings, read } from "./fixtures/index.js";
 for (const [name, count, times] of [
   ["delivery", 96, [5.125, 7.125]],
@@ -157,8 +156,8 @@ for (const [name, count, times] of [
   ["van", 94, []],
 ]) {
   test("real ground footage and zone alerts / " + name, () => {
-    const raw = JSON.parse(readFileSync("public/" + name + ".json"));
-    const a = new Analyst(examples[name]);
+    const raw = read(name);
+    const a = new Analyst(recordings[name]);
     assert.equal(raw.length, count);
     raw.forEach((frame, i) => {
       assert.equal(frame.t, i / 8);
@@ -179,9 +178,9 @@ for (const [name, count, times] of [
 import { noteFor } from "../src/keyframes.js";
 import { retrieve } from "../src/memory.js";
 function gateMemory() {
-  const a = new Analyst(examples.delivery);
-  const notes = JSON.parse(readFileSync("public/delivery.notes.json"));
-  const rows = JSON.parse(readFileSync("public/delivery.json"));
+  const a = new Analyst(recordings.delivery);
+  const notes = read("delivery.notes");
+  const rows = read("delivery");
   for (const row of rows)
     a.ingest({ ...row, note: notes[row.id], reader: "Qwen3-VL" });
   return a;
@@ -229,12 +228,13 @@ test("every real frame has a visual note, its own or a recent one, and a compute
       const row = a.ingest({ ...f, note: notes[f.id] });
       const note = noteFor(a, row);
       assert.ok(note.note.trim() && row.analysis.reason && row.analysis.change);
-      if (key !== "lot") assert.equal(note.id, row.id);
-      assert.ok(note.age < 0.34);
+      // The fire clip has notes on key frames only, like any uploaded recording.
+      if (!["lot", "fire"].includes(key)) assert.equal(note.id, row.id);
+      assert.ok(note.age < (key === "fire" ? 1.2 : 0.34));
       total++;
     }
   }
-  assert.equal(total, 1029);
+  assert.equal(total, 1141);
 });
 
 import { logbook } from "../src/logbook.js";
@@ -269,7 +269,7 @@ test("key frames always include the alert and never depend on the future", () =>
   const a = gateMemory();
   const all = keyframes(a).map((k) => k.id);
   for (const r of a.alerts) assert.ok(all.includes(r.id));
-  const early = new Analyst(examples.delivery);
+  const early = new Analyst(recordings.delivery);
   a.frames
     .slice(0, 50)
     .forEach((f, i) => early.ingest({ id: i + 1, t: f.t, boxes: f.boxes }));

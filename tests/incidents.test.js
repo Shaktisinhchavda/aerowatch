@@ -2,8 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Analyst } from "../src/agent.js";
 import { incident, localTime } from "../src/incidents.js";
-import { readFileSync } from "node:fs";
-import { examples } from "../src/recordings.js";
+import { recordings, read } from "./fixtures/index.js";
 const zone = [0.2, 0, 0.65, 1];
 const box = (x = 0.15, kind = "person") => ({
   rect: [x, 0.1, 0.2, 0.25],
@@ -112,9 +111,9 @@ test("Later captions can create and retract a warning, leaving other rule result
   assert.doesNotMatch(a.frames[2].analysis.reason, /smoke/);
 });
 test("Gate assessment is unchanged by later observations and uses real frame IDs", () => {
-  const a = new Analyst(examples.delivery);
-  const notes = JSON.parse(readFileSync("public/delivery.notes.json"));
-  const frames = JSON.parse(readFileSync("public/delivery.json"));
+  const a = new Analyst(recordings.delivery);
+  const notes = read("delivery.notes");
+  const frames = read("delivery");
   for (const f of frames.slice(0, 42)) a.ingest({ ...f, note: notes[f.id] });
   const c = incident(a, a.alerts[0]);
   assert.deepEqual(
