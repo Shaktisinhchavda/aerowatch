@@ -1,3 +1,4 @@
+import { enabled, provider, imageQuery } from "./provider.js";
 import { chapters, assess } from "./memory.js";
 import { clock } from "./agent.js";
 const $ = (id) => document.getElementById(id);
@@ -56,10 +57,20 @@ function waitEvent(node, type, signal) {
     signal.addEventListener("abort", fail);
   });
 }
+let idleWorker, releaseTimer;
 export async function inspect(source, frames, mode, signal, update, question) {
-  const worker = new Worker(new URL("./reader.js", import.meta.url), {
-    type: "module",
-  });
+  const useAPI = enabled() && (provider.type === "ollama" || !!question);
+  const worker = useAPI
+    ? null
+    : (idleWorker ??
+      new Worker(new URL("./reader.js", import.meta.url), {
+        type: "module",
+      }));
+  if (worker) {
+    clearTimeout(releaseTimer);
+    idleWorker = null;
+  }
+  let completed = false;
   const clip = document.createElement("video");
   clip.muted = true;
   clip.preload = "auto";
@@ -101,38 +112,53 @@ export async function inspect(source, frames, mode, signal, update, question) {
       const status =
         "Reading " + (index + 1) + " / " + targets.length + " · frame " + f.id;
       update(status);
-      const note = await new Promise((resolve, reject) => {
-        const timeout = setTimeout(
-          () =>
-            cleanup(Error("Model timed out. Check the download and retry.")),
-          360000,
-        );
-        const cancel = () => cleanup(Error("Stopped"));
-        function cleanup(error, text) {
-          clearTimeout(timeout);
-          signal.removeEventListener("abort", cancel);
-          error ? reject(error) : resolve(text);
-        }
-        signal.addEventListener("abort", cancel);
-        worker.onerror = (e) => cleanup(Error(e.message || "Worker failed"));
-        worker.onmessage = ({ data }) => {
-          if (data.progress)
-            return update(
-              "Downloading vision model · " + data.progress.split("/").pop(),
+      const note = useAPI
+        ? await imageQuery(blob, f, question, signal)
+        : await new Promise((resolve, reject) => {
+            const timeout = setTimeout(
+              () =>
+                cleanup(
+                  Error("Model timed out. Check the download and retry."),
+                ),
+              600000,
             );
-          if (!data.text) return cleanup(Error(data.error || "Empty caption"));
-          cleanup(null, data.text);
-        };
-        worker.postMessage({
-          base: new URL("./", location.href).href,
-          blob,
-          question,
-        });
-      });
+            const cancel = () => cleanup(Error("Stopped"));
+            function cleanup(error, text) {
+              clearTimeout(timeout);
+              signal.removeEventListener("abort", cancel);
+              error ? reject(error) : resolve(text);
+            }
+            signal.addEventListener("abort", cancel);
+            worker.onerror = (e) =>
+              cleanup(Error(e.message || "Worker failed"));
+            worker.onmessage = ({ data }) => {
+              if (data.progress)
+                return update(
+                  "Downloading vision model · " +
+                    data.progress.split("/").pop(),
+                );
+              if (!data.text)
+                return cleanup(Error(data.error || "Empty caption"));
+              cleanup(null, data.text);
+            };
+            worker.postMessage({
+              base: new URL("./", location.href).href,
+              blob,
+              question,
+            });
+          });
       if (!signal.aborted) update(status, f.id, note);
     }
+    completed = true;
   } finally {
-    worker.terminate();
+    if (worker && completed && !signal.aborted && !idleWorker) {
+      worker.onmessage = worker.onerror = null;
+      idleWorker = worker;
+      releaseTimer = setTimeout(() => {
+        worker.terminate();
+        idleWorker = null;
+      }, 180000);
+    } else worker?.terminate();
     clip.removeAttribute("src");
     clip.load();
   }

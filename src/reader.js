@@ -1,15 +1,15 @@
 import {
   AutoProcessor,
-  SmolVLMForConditionalGeneration,
+  Idefics3ForConditionalGeneration,
   RawImage,
   env,
 } from "@huggingface/transformers";
 env.allowLocalModels = false;
 env.backends.onnx.wasm.numThreads = 1;
 let processor, model;
-const id = "HuggingFaceTB/SmolVLM-256M-Instruct";
+const id = "HuggingFaceTB/SmolVLM-Instruct";
 const options = {
-  revision: "d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+  revision: "bb436dc36521da6d8cf80a8fdeb12e6b2e323f81",
   device: "wasm",
   progress_callback(p) {
     if (p.status === "progress" && p.file?.endsWith("onnx"))
@@ -21,11 +21,11 @@ self.onmessage = async ({ data: { base, blob, question } }) => {
     env.backends.onnx.wasm.wasmPaths = base + "wasm/";
     processor ??= await AutoProcessor.from_pretrained(id, options);
     processor.image_processor.do_image_splitting = false;
-    model ??= await SmolVLMForConditionalGeneration.from_pretrained(id, {
+    model ??= await Idefics3ForConditionalGeneration.from_pretrained(id, {
       ...options,
       dtype: {
         embed_tokens: "int8",
-        vision_encoder: "int8",
+        vision_encoder: "q4",
         decoder_model_merged: "q4",
       },
     });

@@ -1,3 +1,4 @@
+import { planQA } from "./language.js";
 import { paintFrame, describeFrame } from "./frame.js";
 import "./review.css";
 import { scenario, scenarios, locations, timeOf } from "./scenarios.js";
@@ -5,6 +6,14 @@ import { feed, mapFrame, examples } from "./review.js";
 import "./style.css";
 import "./memory.css";
 import "./review-frame.css";
+import "./console.css";
+import {
+  configure,
+  enabled,
+  provider,
+  modelLabel,
+  queryModel,
+} from "./provider.js";
 import { recall, context, briefing } from "./memory.js";
 import { paintMemory, inspect } from "./watch.js";
 import { db, persist, forget, recallSaved } from "./storage.js";
@@ -70,7 +79,7 @@ const video = $("video"),
 let run,
   a,
   worker,
-  model,
+  draft,
   url,
   mode = "alerts",
   showBoxes = true,
@@ -93,7 +102,24 @@ function resetImageQuestion() {
   $("look").hidden = $("lookHint").hidden = true;
   $("imageAnswer").replaceChildren();
 }
-$("chat").addEventListener("close", resetImageQuestion);
+function frameMode() {
+  $("frameReview").hidden = false;
+  $("chat").hidden = true;
+  $("frameTab").classList.add("chosen");
+  $("ask").classList.remove("chosen");
+  resetImageQuestion();
+}
+$("frameTab").onclick = frameMode;
+for (const [key, item] of Object.entries(examples)) {
+  const button = document.createElement("button");
+  button.textContent = item.name;
+  button.dataset.clip = key;
+  button.onclick = () => {
+    if (!worker) demo(key).catch(() => notify("Recording unavailable."));
+  };
+  $("clips").append(button);
+}
+configure();
 function stopReader() {
   reader?.abort();
   reader = null;
@@ -119,7 +145,10 @@ async function startReader(mode) {
         if (controller !== reader) return;
         $("readState").textContent = status;
         if (!id) return;
-        const data = { note, reader: "SmolVLM" };
+        const data = {
+          note,
+          reader: provider.type === "ollama" ? provider.model : "SmolVLM 2.2B",
+        };
         Object.assign(a.frames[id - 1], data);
         Object.assign(run.raw[id - 1], data);
         if (followAnalysis && video.paused && !$("review").hidden) {
@@ -190,7 +219,7 @@ function setRun(data) {
   followAnalysis = !!data.autoRead && !!worker;
   $("sample").value = data.clip || "";
   document.querySelector(".tools").open = false;
-  $("name").hidden = !!data.clip;
+  $("name").hidden = false;
   $("frameTitle").textContent = data.sim
     ? "Patrol observation"
     : "Reading video";
@@ -220,10 +249,7 @@ function setRun(data) {
   $("conversation").replaceChildren();
   $("askForm").querySelector("button").disabled = false;
   if (url) URL.revokeObjectURL(url);
-  if (model) {
-    model.terminate();
-    model = null;
-  }
+  draft?.abort();
   run = data;
   a = new Analyst(data);
   if (run.sim) a.ingest(run.raw[0]);
@@ -244,7 +270,7 @@ function setRun(data) {
   if (run.clip) $("downloadClip").href = "./" + run.clip + ".mp4";
   $("notice").innerHTML = run.demo
     ? 'Real drone footage by <a href="https://www.pexels.com/video/aerial-footage-of-a-parking-lot-5957716/" target="_blank" rel="noopener">Sergey Rudakov via Pexels ↗</a>. Illustrative flight readings and watch zone. The camera rotates, so zone events require review.'
-    : "No upload to a server. Save locally to reopen on this device. Check results against the source video.";
+    : "Save locally to reopen on this device. Check results against the source video.";
   if (run.sim) {
     $("source").textContent = "SIMULATED PROPERTY  /  LOCAL TIME";
     $("notice").textContent =
@@ -261,7 +287,14 @@ function setRun(data) {
   $("question").value = "";
   $("filters").reset();
   $("find").placeholder = run.sim ? "Location or action" : "e.g. entered";
-  $("llm").checked = false;
+  $("turn").textContent = "";
+  $("prompts").hidden = false;
+  frameMode();
+  document
+    .querySelectorAll("[data-clip]")
+    .forEach((b) =>
+      b.classList.toggle("selected", b.dataset.clip === data.clip),
+    );
   mode = "alerts";
   drawing = false;
   preview = null;
@@ -515,6 +548,9 @@ function panel() {
   paintIcons();
 }
 function render() {
+  document
+    .querySelectorAll("[data-clip]")
+    .forEach((b) => (b.disabled = !!worker));
   paintMemory(a, run, !!worker);
   feed(a);
   for (const id of ["sample", "scenario", "simulate", "rerun"])
@@ -575,8 +611,7 @@ function render() {
 }
 function apply() {
   history = [];
-  model?.terminate();
-  model = null;
+  draft?.abort();
   chatRequest++;
   $("askForm").querySelector("button").disabled = false;
   a = new Analyst(run);
@@ -711,7 +746,10 @@ $("full").onclick = () =>
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.frame) jump(+b.dataset.frame);
+  if (b.dataset.frame) {
+    frameMode();
+    jump(+b.dataset.frame);
+  }
   if (b.dataset.view) view(b.dataset.view);
   if (b.dataset.panel) {
     mode = b.dataset.panel;
@@ -719,7 +757,10 @@ document.addEventListener("click", (e) => {
     draw();
     panel();
   }
-  if (b.hasAttribute("data-close")) b.closest("dialog").close();
+  if (b.hasAttribute("data-close")) {
+    if (b.closest("#chat")) frameMode();
+    else b.closest("dialog").close();
+  }
 });
 $("upload").onclick = () => {
   pauseSim();
@@ -1017,9 +1058,12 @@ $("ask").onclick = () => {
   followAnalysis = false;
   pauseSim();
   video.pause();
-  if (!$("chat").open) $("chat").showModal();
+  $("frameReview").hidden = true;
+  $("chat").hidden = false;
+  $("frameTab").classList.remove("chosen");
+  $("ask").classList.add("chosen");
   if (!$("reply").textContent) showConversation();
-  $("question").focus();
+  $("question").focus({ preventScroll: true });
 };
 for (const q of [
   "Explain this frame",
@@ -1047,7 +1091,7 @@ function showConversation() {
   list.replaceChildren();
   for (const t of history.slice(-4)) {
     const p = document.createElement("p");
-    p.textContent = t.q + "\n" + t.text;
+    p.textContent = t.q + "\n" + (t.generated || t.text);
     list.append(p);
   }
   list.scrollTop = list.scrollHeight;
@@ -1072,6 +1116,15 @@ $("askForm").onsubmit = async (e) => {
   $("reason").replaceChildren();
   $("reply").replaceChildren();
   showConversation();
+  $("prompts").hidden = true;
+  $("turn").textContent = question;
+  $("question").value = "";
+  const thread = document.querySelector(".thread");
+  const bottom = () =>
+    requestAnimationFrame(() => {
+      thread.scrollTop = thread.scrollHeight;
+    });
+  bottom();
   if ($("across").checked) {
     try {
       const matches = await recallSaved(question);
@@ -1104,7 +1157,11 @@ $("askForm").onsubmit = async (e) => {
     return;
   }
   const result = recall(a, question, history);
-  const evidence = context(a, result, history);
+  const { imageQuestion, input } = planQA(
+    question,
+    result,
+    context(a, result, history),
+  );
   history.push({ ...result, q: question });
   history = history.slice(-8);
   const show = (el, label, text, refs) => {
@@ -1121,7 +1178,7 @@ $("askForm").onsubmit = async (e) => {
     a.frames[result.refs[0] - 1] || (result.tool === "Help" ? current : null);
   if (!run.sim && frame && result.tool !== "Evidence limits") {
     $("look").hidden = $("lookHint").hidden = false;
-    $("look").textContent = "Ask the image directly · #" + frame.id;
+    $("look").textContent = "Check image · #" + frame.id;
     $("look").onclick = async () => {
       if (visualQuery) {
         resetImageQuestion();
@@ -1144,17 +1201,18 @@ $("askForm").onsubmit = async (e) => {
             }
             show(
               $("imageAnswer"),
-              "SmolVLM · check this interpretation",
+              modelLabel() + " · image interpretation",
               text,
               [id],
             );
+            bottom();
             const turn = history.at(-1);
             if (turn?.q === question) {
               turn.text += "\nImage #" + id + " · " + text;
               turn.refs = [id];
             }
           },
-          question,
+          imageQuestion,
         );
       } catch (e) {
         if (!c.signal.aborted)
@@ -1168,65 +1226,40 @@ $("askForm").onsubmit = async (e) => {
       }
     };
   }
-  if (!$("llm").checked) return;
-  if (!result.refs.length) {
-    $("reason").textContent =
-      "No cited evidence to send to the drafting model.";
-    return;
-  }
-  $("reason").textContent = "Loading Qwen2.5…";
-  model ??= new Worker(new URL("./language.js", import.meta.url), {
-    type: "module",
-  });
-  const ask = $("askForm").querySelector("button");
-  ask.disabled = true;
-  const fail = () => {
-    if (request !== chatRequest) return;
-    $("reason").textContent =
-      "Local model unavailable. Indexed evidence is shown above.";
-    ask.disabled = false;
-    model?.terminate();
-    model = null;
-  };
-  model.onerror = fail;
-  model.onmessage = ({ data }) => {
-    if (request !== chatRequest) return;
-    if (data.error) return fail();
-    if (data.invalid)
-      $("reason").textContent =
-        "Draft withheld because the citations could not be matched.";
-    else if (data.text)
-      show(
-        $("reason"),
-        data.selected
-          ? "Qwen2.5 selected evidence"
-          : "Qwen2.5 draft · verify against evidence",
-        data.text,
-        data.refs,
-      );
-    else {
-      $("reason").textContent = "Loading Qwen2.5 · " + data.progress + "%";
-      return;
+  if (!enabled() || result.tool === "Evidence limits" || run.sim) return;
+  // Send only bounded, retrieved observations. No pixels during text Q&A.
+  if (!input) return;
+  const button = $("askForm").querySelector("button");
+  const controller = (draft = new AbortController());
+  $("reason").textContent = "Reviewing evidence with " + modelLabel() + "…";
+  button.disabled = true;
+  try {
+    const generated = await queryModel(input, controller.signal);
+    if (chatRequest !== request) return;
+    const turn = history.at(-1);
+    if (turn?.q === question) {
+      turn.generated = generated.answer;
+      turn.model = generated.model;
     }
-    ask.disabled = false;
-  };
-  model.postMessage({
-    question,
-    context: evidence,
-    answer: result.text,
-    base: new URL("./", location.href).href,
-  });
-};
-
-paintIcons();
-$("llm").onchange = () => {
-  if (!$("llm").checked) {
-    model?.terminate();
-    model = null;
-    $("reason").replaceChildren();
-    $("askForm").querySelector("button").disabled = false;
+    show(
+      $("reason"),
+      generated.model + " · interpretation",
+      generated.answer,
+      generated.refs,
+    );
+  } catch (e) {
+    if (chatRequest === request && !controller.signal.aborted)
+      $("reason").textContent =
+        e.message + " Indexed evidence remains available.";
+  } finally {
+    if (request === chatRequest) {
+      button.disabled = false;
+      draft = null;
+      bottom();
+    }
   }
 };
+paintIcons();
 $("review").inert = true;
 const initial = new URLSearchParams(location.search).get("clip");
 demo(Object.hasOwn(examples, initial) ? initial : "delivery").catch((e) => {

@@ -3,14 +3,15 @@
   "version": "1.0.0",
   "description": "On-device drone video analysis and flight review",
   "scripts": {
-    "test": "node --test tests/unit.test.js",
+    "test": "node --test tests/unit.test.js tests/api.test.js",
     "dev": "vite",
     "build": "vite build --base=./",
     "e2e": "node tests/browser.js",
     "predev": "node tools/build-worker.js",
     "prebuild": "node tools/build-worker.js",
     "scenarios": "node tests/scenarios.js",
-    "evaluate": "node tools/evaluate.js"
+    "evaluate": "node tools/evaluate.js",
+    "start": "node --env-file-if-exists=.env server.js"
   },
   "author": "Shaktisinhchavda",
   "type": "module",
@@ -20,7 +21,8 @@
     "idb": "^8.0.4",
     "lucide": "^0.577.0",
     "mp4box": "^2.3.0",
-    "onnxruntime-web": "^1.31.0-dev.20260914-8d85527a0"
+    "onnxruntime-web": "^1.31.0-dev.20260914-8d85527a0",
+    "sirv": "^3.0.2"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

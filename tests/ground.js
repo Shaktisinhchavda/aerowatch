@@ -28,7 +28,7 @@ try {
     ["door", 96],
     ["van", 94],
   ]) {
-    await page.selectOption("#sample", clip);
+    await page.click("[data-clip=" + clip + "]");
     await page.waitForFunction(
       (key) =>
         document.querySelector("#video").currentSrc.endsWith(key + ".mp4") &&

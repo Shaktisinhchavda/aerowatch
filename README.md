@@ -2,7 +2,7 @@
 
 [Open the app](https://shaktisinhchavda.github.io/aerowatch/) · [Read the report](https://shaktisinhchavda.github.io/aerowatch/report.pdf)
 
-A browser-based analyst for short, real ground-camera and drone recordings. Inspect detections against the original video, review zone and flight warnings, and ask questions that link to exact frames. No account, server-side upload or API key.
+A browser-based analyst for short, real ground-camera and drone recordings. Inspect detections against the original video, review zone and flight warnings, and ask questions that link to exact frames. The public demo runs without an account or API key.
 
 ## Try it in 60 seconds
 
@@ -24,13 +24,22 @@ MP4Box demuxes H.264. WebCodecs emits frames in presentation order in a Web Work
 
 The analyst associates same-class boxes greedily at IoU above 0.2 with up to 0.5 s between observations. It emits track logs, outside-to-inside crossings, one dwell alert per continuous stay, and flight warnings at battery ≤20% while airborne or altitude >100 m. Optional CSV is strictly ordered by elapsed seconds. Only the last known reading at or before a frame is used, expiring after five seconds. Indexed frames include empty frames and unrounded presentation timestamps to microsecond precision.
 
-The default analyst searches frame captions, tracks, crossings, alerts and telemetry. The optional Qwen2.5-0.5B worker receives recent questions, answers and selected evidence. If it supplies only a frame ID, the app displays the corresponding stored observation. Unknown or missing citations suppress the draft. Even a valid citation does not prove the interpretation. The local Q4 download is about 786 MB. Video stays on device.
+The analyst resolves alert rules, counts and time offsets in the index. For visual interpretation it retrieves up to three related frames or up to six chapter observations. The server checks returned citations against the evidence. Check the linked images because a valid citation can still contain a mistaken interpretation.
+
+### Running the stronger analyst
+
+* **Public demo** runs static on GitHub Pages. Ask analyst searches the frame index. Check image runs SmolVLM 2.2B locally. Allow about 1.45 GB for weights and additional working memory. Browsers with limited cache may repeat the download.
+* **Local** with Node 24 and Ollama running, run `ollama pull qwen3-vl:4b`, `npm ci`, `npm run build`, then `npm start`. Open http://127.0.0.1:4175/ and verify the Ollama label. This also enables Qwen for upload captions. Vite preview only serves the static version.
+* **Gemini** requires a Node host running the same build and start commands. Configure GEMINI_API_KEY as a runtime secret, HOST=0.0.0.0 and the host's PORT. Never use a VITE_ variable. Provide HTTPS, access control and quota limits before public exposure. With the key set, the user must enable Gemini in settings. Gemini 3.1 Flash-Lite receives the question, retrieved notes and limited conversation context. Check image sends a selected JPEG. Bulk captions stay in the browser. Use only non-sensitive examples with the [free tier](https://ai.google.dev/gemini-api/docs/pricing). The adapter has mock coverage only.
+
+On an RTX 3050 laptop with 4 GB VRAM and 16 GB RAM, Qwen3-VL 4B included the target citation on 4 of 6 prompts versus 3 of 6 for 2B. This checks citation inclusion only. Both missed the relative time question, so the index now resolves it before generation. Reproduce with `python tools/bench_models.py qwen3-vl:2b qwen3-vl:4b` after pulling both and installing opencv-python and requests. The 4B model used mixed CPU/GPU execution. Three warm text answers took 4–8 seconds each.
+
 
 ## Visual memory and reproducibility
 
 - Open **Residential gate**, select the first alert and ask “What were they holding?” Then ask “What happened before that?” The answer points to the frame one second before the main citation. Use **Ask the image directly** to run a separate visual question on the first linked image. If no lookup is available, the current image is available for inspection.
 - [Qwen3-VL 2B](https://ollama.com/library/qwen3-vl:2b) read all 96 gate frames locally. The other five examples have notes for every frame as well. For those recordings the missing images between single-frame samples were processed as numbered contact sheets of up to twelve images each. Each image has a separate note. Adjacent notes can repeat or include mistakes. The cached model notes sit beside the frame files. On a clean checkout without note files, install OpenCV and requests, run Ollama with qwen3-vl:2b, then run `python tools/annotate.py delivery door van sidewalk gate lot`, then `python tools/fill_notes.py door van sidewalk gate lot`. Existing frame IDs are skipped. Remove the corresponding generated cache before replacing source footage.
-- For your own MP4 choose **New analysis → Visual reasoning**. YOLO runs on each frame first so notes never stall alerts. Select every second or every frame for a second pass with [SmolVLM 256M](https://huggingface.co/HuggingFaceTB/SmolVLM-256M-Instruct), about 215 MB from Hugging Face on first use. The default upload reads every frame after detection. Re-running a bundled video recomputes detections and reuses time-matched notes for the same clip. Open **Visual notes & AI settings** to replace selected notes. The panel compares each frame with its predecessor and calculates dwell duration from past observations. Press the left and right arrows to review the change from frame 41 to frame 42, then ask “Explain this frame.”
+- For your own MP4 choose **New analysis → Visual reasoning**. YOLO runs on each frame first so notes never stall alerts. Select every second or every frame for a second pass with [SmolVLM 2.2B](https://huggingface.co/HuggingFaceTB/SmolVLM-Instruct), about 1.45 GB from Hugging Face on first use. The default upload reads every frame after detection. Re-running a bundled video recomputes detections and reuses time-matched notes for the same clip. Open **Visual notes & AI settings** to replace selected notes. The panel compares each frame with its predecessor and calculates dwell duration from past observations. Press the left and right arrows to review the change from frame 41 to frame 42, then ask “Explain this frame.”
 - Weighted word matching uses a small alias list. Short-term memory retains eight question turns. Rule changes clear prior answers. The brief aggregates recurring descriptions and flags possible person-presence disagreements. The model may misidentify the parcel or miss an occluded subject. Alerts are independent of generated text.
 - **Save locally** commits the recording, raw observations, answers and searchable frame rows in one IndexedDB transaction. Re-save after new notes or questions. Use the saved-recordings checkbox in chat to retrieve matches across clips. Library deletion clears both stores. Local data is private to this browser profile and can be cleared by the browser.
 - With the production preview on port 4174 run `node tests/memory.js` for retrieval, persistence and deletion, and `node tests/visual.js` for real image inference and a direct follow-up. The latter downloads model weights.
@@ -50,7 +59,7 @@ npm exec -- vite preview --port 4174
 npm run e2e
 npm run scenarios
 npm run evaluate
-# Optional, downloads model weights
+# Optional, with the local Ollama server and npm start on port 4175
 node tools/llm-test.js
 ```
 
@@ -71,7 +80,7 @@ The browser suites use localhost:4174 or the URL environment variable. To run fr
 - [Sidewalk scene, Pexels 4617429](https://www.pexels.com/video/people-holding-signages-by-the-intersection-sidewalk-4617429/) and [Tom Fisk, Pexels 3315083](https://www.pexels.com/video/aerial-footage-of-a-toll-booth-in-the-highway-3315083/) are resized or cropped excerpts under the Pexels license. Presence is a duration measurement and does not establish wrongdoing.
 
 - [Sergey Rudakov, Pexels 5957716](https://www.pexels.com/video/aerial-footage-of-a-parking-lot-5957716/) supplies the parking lot clip. [Altaf Shah, Pexels 9222237](https://www.pexels.com/video/an-aerial-view-of-a-parking-lot-with-cars-9222237/) supplies the short validation clip. Both are transcoded excerpts under the [Pexels license](https://www.pexels.com/license/). Sample telemetry is fictional.
-- [VisDrone YOLOv8n weights](https://huggingface.co/dronefreak/visdrone-yolov8n), [Ultralytics](https://github.com/ultralytics/ultralytics), [ONNX Runtime](https://github.com/microsoft/onnxruntime), [Qwen2.5 ONNX](https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct), MP4Box.js, Transformers.js, Lucide and Inter.
+- [VisDrone YOLOv8n weights](https://huggingface.co/dronefreak/visdrone-yolov8n), [Ultralytics](https://github.com/ultralytics/ultralytics), [ONNX Runtime](https://github.com/microsoft/onnxruntime), [Qwen3-VL](https://ollama.com/library/qwen3-vl), MP4Box.js, Transformers.js, Lucide and Inter.
 - Project code and the detector graph use AGPL-3.0. Third-party assets and packages retain their own licenses.
 
 ## Real video evaluation

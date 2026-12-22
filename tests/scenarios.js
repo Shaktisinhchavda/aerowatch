@@ -16,7 +16,7 @@ try {
     ["sidewalk", "Sidewalk presence"],
     ["gate", "Toll gate crossings"],
   ]) {
-    await page.selectOption("#sample", key);
+    await page.click("[data-clip=" + key + "]");
     await page.waitForFunction(
       (n) => document.querySelector("h1").textContent === n,
       name,
@@ -60,7 +60,7 @@ try {
   await page.fill("#find", "garage");
   assert.match(await page.innerText("#total"), /5 frames/);
   await page.click("[data-view=review]");
-  await page.selectOption("#sample", "lot");
+  await page.click("[data-clip=lot]");
   await page.waitForFunction(
     () => document.querySelector("h1").textContent === "North parking lot",
   );

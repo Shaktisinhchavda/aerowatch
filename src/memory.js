@@ -120,6 +120,16 @@ export function recall(a, q, history = []) {
     tool,
     subject: fallback.subject || prev?.subject,
   });
+  if (
+    /\b(identity|identify|name|criminal|thief|stealing|trespasser|intent|permission|unauthorized|authorised|authorized|illegal|stolen|robbery)\b/i.test(
+      q,
+    )
+  )
+    return result(
+      "The video cannot establish identity, permission or intent. Check the original footage and access log.",
+      a.alerts.slice(0, 2),
+      "Evidence limits",
+    );
   const notes = a.frames.filter((f) => f.note);
   const nearest = (t) =>
     notes.reduce(
@@ -237,16 +247,6 @@ export function recall(a, q, history = []) {
     )
   )
     return fallback;
-  if (
-    /\b(identity|identify|name|criminal|thief|stealing|trespasser|authorized|illegal|stolen|robbery)\b/i.test(
-      q,
-    )
-  )
-    return result(
-      "The video cannot establish identity, permission or intent. Check the original footage and access log.",
-      a.alerts.slice(0, 2),
-      "Evidence limits",
-    );
   const held = heldEvidence(a);
   if (
     held &&

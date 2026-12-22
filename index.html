@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#101923" />
-    <title>AeroWatch · Flight review</title>
+    <title>AeroWatch · Video intelligence</title>
     <link rel="icon" href="./mark.svg" />
   </head>
   <body>
@@ -20,6 +20,16 @@
             <i data-lucide="folder"></i>Library
           </button>
         </nav>
+        <div id="sources">
+          <div class="navTitle">Recordings</div>
+          <div id="clips"></div>
+        </div>
+        <div class="sidebarEnd">
+          <span id="engineMode">Browser · local</span>
+          <a href="./report.pdf" target="_blank" rel="noopener"
+            >Project report ↗</a
+          >
+        </div>
         <button class="primary" id="upload">
           <i data-lucide="plus"></i>New analysis
         </button>
@@ -41,8 +51,11 @@
               <option value="gate">Toll gate crossings</option>
             </optgroup>
           </select>
-          <div id="source" class="eyebrow"></div>
-          <button id="save">Save locally</button>
+          <div class="pageName">
+            <div id="source" class="eyebrow"></div>
+            <h1 id="name">Opening video…</h1>
+          </div>
+          <button id="save"><i data-lucide="bookmark"></i> Save</button>
           <details class="tools">
             <summary>More</summary>
             <div class="pop">
@@ -54,7 +67,7 @@
             </div>
           </details>
         </div>
-        <h1 id="name">Opening video…</h1>
+
         <div id="progress" hidden>
           <div id="state"></div>
           <progress></progress><button id="cancel">Cancel</button>
@@ -111,23 +124,57 @@
               ><button id="stopRead" hidden>Stop</button>
             </div>
           </div>
-          <article id="frameReview">
-            <div class="bar">
-              <h2 id="frameTitle">Frame analysis</h2>
-              <span class="pill" id="frameModel"></span>
+          <article class="inspector">
+            <div class="switcher">
+              <button id="frameTab" class="chosen">Current frame</button
+              ><button id="ask">
+                <i data-lucide="messages-square"></i>Ask analyst
+              </button>
             </div>
-            <div id="caption"></div>
-            <div id="contextLines">
-              <h3 id="comparison">Change</h3>
-              <p id="change"></p>
-              <h3 id="verdict">Rule check</h3>
-              <p id="assessment"></p>
-            </div>
-            <button class="ask" id="ask">
-              <i data-lucide="messages-square"></i>Ask about this video<i
-                data-lucide="arrow-up-right"
-              ></i>
-            </button>
+            <section id="frameReview">
+              <div class="bar">
+                <h2 id="frameTitle">Frame analysis</h2>
+                <span class="pill" id="frameModel"></span>
+              </div>
+              <div id="caption"></div>
+              <div id="contextLines">
+                <h3 id="comparison">Change</h3>
+                <p id="change"></p>
+                <h3 id="verdict">Rule check</h3>
+                <p id="assessment"></p>
+              </div>
+            </section>
+            <section id="chat" hidden>
+              <div class="chatEngine">
+                <span id="engineName"></span
+                ><button type="button" data-close>Back to frame</button>
+              </div>
+              <div class="thread">
+                <div id="conversation"></div>
+                <div id="prompts"></div>
+                <div id="turn"></div>
+                <div id="reply" aria-live="polite"></div>
+                <div id="reason" aria-live="polite"></div>
+                <button id="look" hidden>Inspect frame</button>
+                <small id="lookHint" hidden></small>
+                <div id="imageAnswer" aria-live="polite"></div>
+              </div>
+              <div class="compose">
+                <label class="check"
+                  ><input type="checkbox" id="across" /> Search saved
+                  recordings</label
+                >
+                <form id="askForm">
+                  <input
+                    id="question"
+                    maxlength="200"
+                    aria-label="Question"
+                    required
+                    placeholder="Ask about this footage…"
+                  /><button class="primary">Ask</button>
+                </form>
+              </div>
+            </section>
           </article>
         </div>
         <div class="lower">
@@ -135,14 +182,14 @@
             <div class="tabs">
               <button data-panel="alerts" class="on">
                 Alerts <span id="badge"></span></button
-              ><button data-panel="objects">In frame</button
-              ><button data-panel="logs">Track log</button>
+              ><button data-panel="objects">Objects</button
+              ><button data-panel="logs">Tracks</button>
             </div>
             <div id="items"></div>
           </article>
           <article class="overview">
             <div class="bar">
-              <h2>Video summary</h2>
+              <h2>Recording overview</h2>
               <span class="pill" id="status"></span>
             </div>
             <div class="recap" id="summary"></div>
@@ -163,7 +210,14 @@
         </div>
         <div id="memory">
           <details id="memoryDetails">
-            <summary>Visual notes &amp; AI settings</summary>
+            <summary>Analysis settings &amp; visual notes</summary>
+            <p id="engineDescription"></p>
+            <label id="cloudOptions" hidden class="check"
+              ><input type="checkbox" id="useCloud" /> Use Gemini this session.
+              Questions, retrieved notes and requested images go to Google.
+              Free-tier data may be used to improve products. Use only
+              non-sensitive examples.</label
+            >
             <div id="readerControls">
               <select id="sampling" aria-label="Frames to describe">
                 <option value="current">Current frame</option>
@@ -172,12 +226,7 @@
               </select>
               <button id="readFrames">Read with AI</button>
             </div>
-            <small
-              >SmolVLM runs locally after a first download of about 215 MB. New
-              notes replace those on selected frames. Verify interpretations
-              against the video.</small
-            >
-
+            <small id="readHelp"></small>
             <div id="decision"></div>
             <div id="chapters"></div>
           </details>
@@ -264,7 +313,7 @@
         <div class="heading">
           <div>
             <div class="eyebrow">ON THIS DEVICE</div>
-            <h1>Flight library</h1>
+            <h1>Saved recordings</h1>
           </div>
         </div>
         <p>
@@ -272,7 +321,7 @@
           or browser storage is cleared.
         </p>
         <article class="history">
-          <div class="bar"><h3>Search saved flights</h3></div>
+          <div class="bar"><h3>Search recordings</h3></div>
           <form id="historyForm">
             <select id="historyKind" aria-label="Saved object"></select
             ><select id="historyColor" aria-label="Saved color"></select
@@ -285,7 +334,7 @@
       <footer>
         <span
           >YOLO11n · COCO &nbsp; / &nbsp; YOLOv8n · VisDrone &nbsp; / &nbsp;
-          On-device inference</span
+          Frame indexing</span
         >
         <div>
           <a href="./report.pdf" target="_blank">Project report ↗</a> &nbsp;
@@ -305,10 +354,7 @@
           <button type="button" data-close>✕</button>
         </div>
         <div class="body">
-          <p>
-            Video stays on your device. Each frame is analyzed locally, which
-            can take several minutes. Start with a short clip.
-          </p>
+          <p id="uploadInfo"></p>
           <label
             >Camera perspective<select id="camera">
               <option value="ground">Ground / CCTV · YOLO11n</option>
@@ -329,10 +375,7 @@
               <option selected value="all">AI notes on every frame</option>
             </select></label
           >
-          <small
-            >AI notes download SmolVLM once (about 215 MB). Every-frame reading
-            can take several minutes.</small
-          >
+          <small id="uploadHint"></small>
           <label
             >Flight telemetry · optional CSV<input
               type="file"
@@ -392,45 +435,6 @@
           </div>
         </div>
       </form>
-    </dialog>
-    <dialog id="chat">
-      <div class="bar">
-        <h2>Ask video analyst</h2>
-        <button data-close>✕</button>
-      </div>
-      <div class="body">
-        <div id="conversation"></div>
-        <div id="prompts"></div>
-        <label class="check"
-          ><input type="checkbox" id="across" /> Search all saved recordings on
-          this device</label
-        >
-        <form id="askForm">
-          <input
-            maxlength="200"
-            required
-            id="question"
-            placeholder="Ask about an object, alert or time…"
-            aria-label="Question"
-          /><button class="primary">Ask</button>
-        </form>
-        <div id="reply" aria-live="polite"></div>
-        <button id="look" hidden>Inspect frame with AI</button>
-        <small id="lookHint" hidden
-          >Ask SmolVLM directly about this image. First use downloads about 215
-          MB.</small
-        >
-        <div id="imageAnswer" aria-live="polite"></div>
-        <label class="check"
-          ><input type="checkbox" id="llm" /> Draft an answer with
-          Qwen2.5</label
-        ><small
-          >Optional 786 MB model from Hugging Face. The model reads your
-          question and retrieved evidence locally. Check the draft against the
-          linked frames.</small
-        >
-        <div id="reason" aria-live="polite"></div>
-      </div>
     </dialog>
     <div id="toast" role="status" hidden></div>
     <script type="module" src="./src/main.js"></script>
