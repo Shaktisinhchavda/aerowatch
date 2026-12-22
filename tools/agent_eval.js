@@ -18,6 +18,12 @@ const cases = [
   ],
   ["van", "Was there a dog?", /\bno\b|not/i],
   ["door", "Alert me if someone stays longer than 3 seconds.", /3|three/i],
+  [
+    "fire",
+    "Did the battery become a problem?",
+    /20\s?(%|percent)/,
+    /low|alert|warn|yes/i,
+  ],
   ["fire", "How many fire engines are there?", /\b(3|three)\b/i],
   [
     "fire",

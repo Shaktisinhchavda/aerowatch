@@ -219,6 +219,25 @@ test("frame changes are chronological and frozen at the time of observation", ()
   assert.equal(after.analysis.alert, false);
   assert.match(after.analysis.reason, /already reached/);
 });
+test("the drone sample raises a fire alert and a low battery alert", () => {
+  const notes = read("fire.notes");
+  const a = new Analyst({
+    ...recordings.fire,
+    telemetry: parseTelemetry(readFileSync("public/fire.flight.csv", "utf8")),
+  });
+  for (const f of read("fire")) a.ingest({ ...f, note: notes[f.id] });
+  assert.deepEqual(
+    a.alerts.map((r) => [r.title, r.t]),
+    [
+      ["Possible fire or smoke", 0.5],
+      ["Low battery", 8],
+    ],
+  );
+  assert.ok(
+    a.frames.every((f) => f.telemetry),
+    "the log covers the whole clip",
+  );
+});
 test("every real frame has a visual note, its own or a recent one, and a computed explanation", () => {
   let total = 0;
   for (const key of Object.keys(recordings)) {

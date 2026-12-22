@@ -38,7 +38,7 @@ svg text { font-family: Inter; }
 <li>On <b>Front door approach</b>, choose “Why was the first alert raised, and does it need action?” and watch the steps. Click a time in the answer.</li>
 <li>Ask “What happened two seconds before the alert?”</li>
 <li>Say “Alert me if someone stays longer than 3 seconds” and approve the change it suggests.</li>
-<li>Open <b>Truck fire response</b>, filmed by a drone, and ask “How many fire engines are there?”</li>
+<li>Open <b>Truck fire response</b>, filmed by a drone, and ask “How many fire engines are there?” Its flight log is simulated: the battery drops to 20% at 8 s.</li>
 <li>Choose <b>Add recording</b> to run the whole pipeline on your own MP4.</li>
 </ol>
 <div class="box"><b>Main findings.</b> With Gemini the agent answered 13 of 13 test questions and 9 of 12 about footage it had never seen. A 4B model on a laptop managed 11 and 6. The most serious mistakes were citing a frame it had never opened and describing people who were not there. Both came from my prompts, which I changed. It can still miss small people seen from above. </div>
@@ -168,7 +168,7 @@ svg text { font-family: Inter; }
 
 <section>
 <h2>6. Testing</h2>
-<p>58 automated checks and two full browser suites run on every push. Agent tests use a scripted model, so they always give the same result. The brief’s own examples are test cases.</p>
+<p>59 automated checks and two full browser suites run on every push. Agent tests use a scripted model, so they always give the same result. The brief’s own examples are test cases.</p>
 <table>
 <tr><th style="width:30%">Behaviour</th><th>What the test proves</th></tr>
 <tr><td>Truck logged correctly</td><td>A truck is logged when first seen and when it enters the zone, each with its frame.</td></tr>
@@ -193,7 +193,7 @@ svg text { font-family: Inter; }
 
 <section style="margin-top:8px">
 <h2>8. Assumptions and tool choices</h2>
-<div class="two"><div><h3>Assumptions</h3><ul><li>The zone is fixed to the picture, so loitering needs a steady camera view.</li><li>Clips are short. Most are Pexels stock video. Two test clips are from the MEVA dataset (Kitware, CC-BY-4.0), shortened and resized.</li><li>Flight readings on the parking lot test clip were simulated.</li></ul></div>
+<div class="two"><div><h3>Assumptions</h3><ul><li>The zone is fixed to the picture, so loitering needs a steady camera view.</li><li>Clips are short. Most are Pexels stock video. Two test clips are from the MEVA dataset (Kitware, CC-BY-4.0), shortened and resized.</li><li>All sample flight readings are simulated.</li></ul></div>
 <div><h3>Known limits</h3><ul><li>No identity, number plate or vehicle model recognition.</li><li>Vehicle color is estimated from pixels.</li><li>Small people seen from high up can be missed.</li><li>The fire flag worked on one real fire. Fall and climbing flags were tested only with scripted notes.</li></ul></div></div>
 <table>
 <tr><th style="width:24%">Choice</th><th style="width:30%">Alternative considered</th><th>Reason</th></tr>

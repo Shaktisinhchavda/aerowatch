@@ -19,6 +19,8 @@ export const examples = {
     dwell: 5,
     threshold: 0.6,
     reader: "gemini-3.5-flash-lite",
+    // The clip came without a flight log, so this one is simulated and labelled as such.
+    flight: "./fire.flight.csv",
     credit: [
       "https://www.pexels.com/video/aerial-view-of-firefighters-extinguishing-truck-fire-34004214/",
       "Pexels · Truck fire",

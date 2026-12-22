@@ -16,13 +16,13 @@ npm run dev
 
 The same code uses Gemini when a key is set. Copy `.env.example` to `.env` and fill in `GEMINI_API_KEY`.
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | App and API with hot reload |
-| `npm run build` then `npm start` | Production server on port 4175 |
-| `npm test` | Unit tests for the rules, tools, agent loop and model API |
+| Command                                           | What it does                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `npm run dev`                                     | App and API with hot reload                                                    |
+| `npm run build` then `npm start`                  | Production server on port 4175                                                 |
+| `npm test`                                        | Unit tests for the rules, tools, agent loop and model API                      |
 | `node tests/agent-ui.js`, `node tests/browser.js` | Full app in Chrome with a scripted model. Needs `npx vite preview --port 4174` |
-| `npm run evaluate` | Real questions to the real model, with known answers. Same server |
+| `npm run evaluate`                                | Real questions to the real model, with known answers. Same server              |
 
 ## How it works
 
@@ -31,15 +31,15 @@ The same code uses Gemini when a key is set. Copy `.env.example` to `.env` and f
 3. **Describe.** The agent picks key frames (alerts, crossings, new objects, or one quiet second) and the vision model describes them.
 4. **Investigate.** `src/analyst.js` runs the loop: the model chooses a tool, sees the result, and repeats until it can answer.
 
-| Tool | Purpose |
-| --- | --- |
-| `recording_info` | Overview, rules and flight data |
-| `search_footage` | Find moments by words, object, color, time or zone |
-| `list_alerts`, `list_activity` | What the rules found, and the event log |
-| `look_at_frame` | Open the original image, optionally zoomed in on one object |
-| `track_object`, `count_objects` | History of one object, and counts |
-| `search_library` | Other saved recordings |
-| `propose_rules` | Suggest a rule change. The user has to approve it |
+| Tool                            | Purpose                                                     |
+| ------------------------------- | ----------------------------------------------------------- |
+| `recording_info`                | Overview, rules and flight data                             |
+| `search_footage`                | Find moments by words, object, color, time or zone          |
+| `list_alerts`, `list_activity`  | What the rules found, and the event log                     |
+| `look_at_frame`                 | Open the original image, optionally zoomed in on one object |
+| `track_object`, `count_objects` | History of one object, and counts                           |
+| `search_library`                | Other saved recordings                                      |
+| `propose_rules`                 | Suggest a rule change. The user has to approve it           |
 
 The model decides what to do. The code limits it: citations of frames it was never shown are removed, tool errors go back to it so it can recover, and it must answer after seven turns.
 
@@ -62,7 +62,7 @@ Request limits (see `.env.example`) are kept in memory. On Vercel each running c
 - Tracker numbers are not identities. A person who is hidden for half a second gets a new number.
 - The watch zone is fixed to the picture, so it suits steady views.
 - Color comes from pixels and is an estimate.
-- The sample clips are stock footage from Pexels.
+- The sample clips are stock footage from Pexels. Flight readings on the truck fire clip are simulated.
 
 ## License
 

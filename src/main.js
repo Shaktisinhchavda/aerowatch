@@ -152,7 +152,7 @@ function setRun(data) {
             { href: credit[0], target: "_blank", rel: "noopener" },
             "Pexels",
           ),
-          ".",
+          run.telemetry.length ? ". Flight readings are simulated." : ".",
         ]
       : []),
   );
@@ -176,6 +176,9 @@ async function openSample(key) {
   for (const f of frames)
     if (notes[f.id])
       Object.assign(f, { note: notes[f.id], reader: ex.reader || "Qwen3-VL" });
+  const telemetry = ex.flight
+    ? parseTelemetry(await fetch(ex.flight).then((r) => r.text()))
+    : [];
   if (worker || mine !== request) return;
   setRun({
     key: "saved-" + key,
@@ -187,7 +190,7 @@ async function openSample(key) {
     zone: ex.zone,
     dwell: ex.dwell,
     threshold: ex.threshold,
-    telemetry: [],
+    telemetry,
     overview: ex.overview,
     brief: summaries[key]?.answer.answer,
   });
