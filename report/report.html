@@ -139,7 +139,7 @@ svg text { font-family: Inter; }
 <tr><th>Confidence cutoff</th><th>Person found (12 checked frames)</th><th>False hits (12 empty frames)</th><th>10 s loitering alert</th></tr>
 <tr><td>40%</td><td>12</td><td>0</td><td>Raised</td></tr><tr class="pick"><td>50% (chosen)</td><td>12</td><td>0</td><td>Raised</td></tr><tr><td>60%</td><td>11</td><td>0</td><td>Missed</td></tr><tr><td>70%</td><td>4</td><td>0</td><td>Missed</td></tr>
 </table>
-<p>At 60% the detector looks almost as good, with 11 of 12 frames. The track still broke for 0.75 s, the timer restarted and the alert vanished. For a time-based rule, continuity matters more than per-frame recall. You can reproduce this by changing the cutoff under Rules.</p>
+<p>At 60% the detector looks almost as good, with 11 of 12 frames. The track still broke for 0.75 s, the timer restarted and the alert vanished. For a time-based rule, continuity matters more than per-frame recall.</p>
 <h3>Experiment D: from scripted lookups to an agent</h3>
 <p>The first version matched each question to a fixed lookup and asked the model to phrase the result. It could not answer anything the lookups had not foreseen. The agent replaced it, and testing it with real questions exposed five problems.</p>
 <table>
@@ -206,9 +206,8 @@ svg text { font-family: Inter; }
 </table>
 <h2 style="margin-top:9px">9. How AI tools were used</h2>
 <ul>
-<li><b>Codex built the first versions</b> in stages, with tests at each stage: a caption-only prototype, then real video, visual notes and incident review.</li>
-<li><b>Failures steered the design.</b> One test caught the citation checker reading “person #2” as frame 2. Two 720p clips stalled in the decoder until output frames were released earlier.</li>
-<li><b>I changed the direction after reviewing the build.</b> It had a text-based patrol simulator and scripted answers. I asked for real footage only, a real agent, and a product rather than a prototype.</li>
+<li><b>My first prompt was mostly the brief, pasted in.</b> Codex returned an app that drew boxes around objects and looked like a toy. My later prompts described the design: give frames to a language model, keep short- and long-term memory in a database, and answer from that.</li>
+<li><b>I changed the direction again after reviewing the build.</b> It still had a patrol simulator and scripted answers. I wrote: “we are building an agent, not a deterministic machine”.</li>
 <li><b>Claude Code did the rebuild</b>: the agent loop, tools, interface, key-frame policy, Experiments A, B and D, and the draft of this report. It checked the agent’s answers against the footage, which is how the invented frame was found.</li>
 <li><b>Qwen3-VL and Gemini are part of the product.</b> They write the notes and summaries and run the investigations.</li>
 </ul>
