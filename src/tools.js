@@ -75,7 +75,7 @@ export const tools = [
   ),
   define(
     "propose_rules",
-    "Prepare a change to the alert rules. The user must approve it before it applies.",
+    "Prepare a change to the alert rules. The user must approve it before it applies. Include only what the user asked to change and leave out everything else.",
     {
       presence_seconds: {
         type: "integer",
@@ -83,14 +83,19 @@ export const tools = [
       },
       alert_on_entry: {
         type: "boolean",
-        description: "Alert whenever a person enters the watch zone",
+        description:
+          "Alert the moment a person enters the watch zone. Not for requests about how long someone stays",
       },
       start_time: {
         type: "string",
         description:
           "Local time the recording started, HH:MM. Turns on night alerts, 22:00 to 06:00",
       },
-      confidence_percent: { type: "integer" },
+      confidence_percent: {
+        type: "integer",
+        description:
+          "Detection cutoff. Only when the user asks about detection confidence, and on its own",
+      },
     },
   ),
 ];
@@ -401,12 +406,14 @@ const actions = {
     const dwell = number(args.presence_seconds);
     if (dwell !== undefined)
       change.dwell = Math.min(120, Math.max(1, Math.round(dwell)));
-    if (typeof args.alert_on_entry === "boolean")
+    // Models like to fill in every field. An entry alert would make a time limit pointless, so
+    // the time limit wins, and a new cutoff, which can hide alerts, is never added to another change.
+    if (typeof args.alert_on_entry === "boolean" && dwell === undefined)
       change.restricted = args.alert_on_entry;
     if (/^([01]\d|2[0-3]):[0-5]\d$/.test(args.start_time || ""))
       change.startTime = args.start_time;
     const confidence = number(args.confidence_percent);
-    if (confidence !== undefined)
+    if (confidence !== undefined && !Object.keys(change).length)
       change.threshold = Math.min(95, Math.max(40, confidence)) / 100;
     if (!Object.keys(change).length)
       throw Error("Give at least one rule to change.");

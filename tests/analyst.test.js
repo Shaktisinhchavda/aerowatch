@@ -181,6 +181,12 @@ test("The agent can only suggest a rule change, within safe limits", async () =>
   assert.deepEqual(out.change, { dwell: 120 });
   assert.equal(c.run.dwell, 4);
   await assert.rejects(runTool("propose_rules", {}, c));
+  // Extra fields the model fills in by itself are left out.
+  const extra = { alert_on_entry: true, confidence_percent: 90 };
+  const only = async (args) => (await runTool("propose_rules", args, c)).change;
+  assert.deepEqual(await only({ presence_seconds: 3, ...extra }), { dwell: 3 });
+  assert.deepEqual(await only(extra), { restricted: true });
+  assert.deepEqual(await only({ confidence_percent: 70 }), { threshold: 0.7 });
 });
 test("A rambling draft gets one chance to check again", async () => {
   const { sent, call } = script(
