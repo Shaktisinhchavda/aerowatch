@@ -1,3 +1,8 @@
+import questions from "./questions.json";
+import { caseKey } from "./incidents.js";
+import { closeCase, displayCase, material } from "./caseview.js";
+import "./case.css";
+let selectedAlert = 0;
 import { planQA } from "./language.js";
 import { paintFrame, describeFrame } from "./frame.js";
 import "./review.css";
@@ -119,7 +124,9 @@ for (const [key, item] of Object.entries(examples)) {
   };
   $("clips").append(button);
 }
-configure();
+configure().then(() => {
+  if (a) panel();
+});
 function stopReader() {
   reader?.abort();
   reader = null;
@@ -149,13 +156,15 @@ async function startReader(mode) {
           note,
           reader: provider.type === "ollama" ? provider.model : "SmolVLM 2.2B",
         };
-        Object.assign(a.frames[id - 1], data);
+        const raised = a.updateNote(id, data);
+        if (raised.length) notify(raised[0].title + " · check the images");
         Object.assign(run.raw[id - 1], data);
         if (followAnalysis && video.paused && !$("review").hidden) {
           video.currentTime = a.frames[id - 1].t + 0.0001;
           draw();
         }
-        if (id === 1 || mode === "current" || id % 8 === 0) render();
+        if (raised.length || id === 1 || mode === "current" || id % 8 === 0)
+          render();
         else if (id === current?.id) draw();
         $("coverage").textContent =
           run.raw.filter((r) => r.note).length +
@@ -211,6 +220,8 @@ function view(key) {
 }
 
 function setRun(data) {
+  closeCase();
+  selectedAlert = 0;
   pauseSim();
   simId = 1;
   for (const id of ["boxes", "edit", "settings", "speed", "video", "overlay"])
@@ -231,6 +242,7 @@ function setRun(data) {
   $("telemetryDetails").hidden = !data.sim && !data.telemetry?.length;
   $("telemetryDetails").open = !!data.sim;
   current = null;
+  $("openCase").hidden = true;
   if (!data.sim) paintFrame(null, null, false);
   $("caption").textContent = "";
   $("indexHint").textContent = data.sim
@@ -277,7 +289,7 @@ function setRun(data) {
       "Text observations and flight readings are simulated. The diagram shows named locations. Playback compresses the gaps between samples.";
   } else if (run.clip) $("notice").innerHTML = examples[run.clip].credit;
   $("telemetryType").textContent =
-    run.demo && run.telemetry.length
+    (run.demo || run.simulatedTelemetry) && run.telemetry.length
       ? "Simulated"
       : run.telemetry.length
         ? "CSV readings"
@@ -338,6 +350,8 @@ async function demo(key = "delivery") {
     telemetry,
     overview: ex.ground ? undefined : ex.overview,
   });
+  if (key === "delivery" && a.alerts.length)
+    video.currentTime = a.alerts[0].t + 0.0001;
   if (!a.alerts.length || key === "gate") {
     mode = "logs";
     panel();
@@ -396,6 +410,12 @@ function jump(id) {
   view("review");
   draw();
 }
+$("openCase").onclick = () => {
+  mode = "alerts";
+  selectedAlert = a.alerts.findIndex((r) => r.id === current.id);
+  panel();
+  $("case").scrollIntoView({ behavior: "smooth", block: "center" });
+};
 function stat(label, value) {
   return "<div><small>" + label + "</small><b>" + value + "</b></div>";
 }
@@ -472,6 +492,7 @@ function draw() {
     shown ? a.frames[f.id - 2] : null,
     reader || (worker && run.autoRead),
   );
+  $("openCase").hidden = !shown || !f.analysis?.alert;
   const r = shown && f.telemetry;
   $("readings").innerHTML =
     stat("Altitude", r ? r.alt + " m" : "—") +
@@ -545,6 +566,23 @@ function panel() {
         ? "No alerts at the current settings."
         : "No matching detections.") +
       "</p>";
+  if (mode === "alerts" && !run.sim && a.alerts.length) {
+    selectedAlert = Math.max(0, Math.min(selectedAlert, a.alerts.length - 1));
+    const events = $("items").querySelectorAll(".event");
+    events.forEach((b, i) => {
+      b.dataset.index = i;
+      b.classList.toggle("focusedCase", i === selectedAlert);
+      if (run.decisions) {
+        const decision = run.decisions[caseKey(a, a.alerts[i])];
+        if (decision && decision !== "Open")
+          b.querySelector("b").append(" · " + decision);
+      }
+    });
+    displayCase(a, run, a.alerts[selectedAlert], video, (message) => {
+      notify(message);
+      panel();
+    });
+  } else closeCase();
   paintIcons();
 }
 function render() {
@@ -586,7 +624,11 @@ function render() {
       : "No zone selected") +
     " · " +
     Math.round(a.threshold * 100) +
-    "% confidence · Screen coordinates";
+    "% confidence · Screen coordinates" +
+    (a.startTime
+      ? " · Site start " + a.startTime + " · Quiet hours active"
+      : "") +
+    (a.repeats ? " · Repeat checks on" : "");
   if (run.sim)
     $("zoneText").textContent =
       "Gate dwell ≥ 60 s between 22:00 and 06:00 · Restricted storage · Battery ≤ 20% · Link gap > 5 s";
@@ -610,6 +652,9 @@ function render() {
   if (!$("evidence").hidden) filter();
 }
 function apply() {
+  closeCase();
+  selectedAlert = 0;
+  mode = "alerts";
   history = [];
   draft?.abort();
   chatRequest++;
@@ -673,6 +718,8 @@ canvas.onpointerup = () => {
 };
 $("settings").onclick = () => {
   video.pause();
+  $("startTime").value = run.startTime || "";
+  $("repeats").checked = !!run.repeats;
   $("radius").value = run.radius || "";
   $("restricted").checked = !!run.restricted;
   $("threshold").value = Math.round(run.threshold * 100);
@@ -686,6 +733,8 @@ $("clearZone").onclick = () => {
 };
 $("ruleForm").onsubmit = (e) => {
   e.preventDefault();
+  run.startTime = $("startTime").value;
+  run.repeats = $("repeats").checked;
   run.radius = +$("radius").value;
   run.restricted = $("restricted").checked;
   run.threshold = +$("threshold").value / 100;
@@ -747,6 +796,16 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.frame) {
+    if (b.closest("#items") && mode === "alerts")
+      selectedAlert = Number(b.dataset.index);
+    else if (
+      !b.closest("#case") &&
+      a.alerts.some((r) => r.id === +b.dataset.frame)
+    ) {
+      selectedAlert = a.alerts.findIndex((r) => r.id === +b.dataset.frame);
+      mode = "alerts";
+    }
+    panel();
     frameMode();
     jump(+b.dataset.frame);
   }
@@ -828,7 +887,9 @@ async function analyze(blob, csv, ground, preset = {}) {
   try {
     if (csv?.size > 1024 * 1024)
       throw Error("Choose a telemetry file under 1 MB.");
-    const telemetry = parseTelemetry(csv ? await csv.text() : "");
+    const telemetry = csv
+      ? parseTelemetry(await csv.text())
+      : preset.telemetry || [];
     $("importer").close();
     previousRun = run;
     worker = new Worker("./vision.js");
@@ -839,9 +900,14 @@ async function analyze(blob, csv, ground, preset = {}) {
       raw: [],
       name: blob.name,
       autoRead: preset.autoRead,
+      simulatedTelemetry:
+        !!preset.simulatedTelemetry || !!(preset.demo && telemetry.length),
       telemetry,
       ground,
       zone: preset.zone ?? null,
+      startTime: preset.startTime,
+      repeats: !!preset.repeats,
+      radius: preset.radius,
       restricted: !!preset.restricted,
       threshold: preset.threshold ?? 0.6,
       dwell: preset.dwell ?? 10,
@@ -1021,9 +1087,12 @@ $("export").onclick = () =>
             ? "YOLO11n COCO"
             : "YOLOv8n VisDrone",
         conversation: history,
-        simulatedTelemetry: !!run.demo && !!run.telemetry.length,
+        simulatedTelemetry:
+          !!(run.demo || run.simulatedTelemetry) && !!run.telemetry.length,
         partial: !!run.partial,
         summary: briefing(a, summary(a)),
+        decisions: run.decisions,
+        assessments: run.assessments,
         ...a,
       },
       null,
@@ -1062,13 +1131,25 @@ $("ask").onclick = () => {
   $("chat").hidden = false;
   $("frameTab").classList.remove("chosen");
   $("ask").classList.add("chosen");
+  for (const item of $("prompts").children) {
+    const q = item.textContent;
+    item.hidden =
+      (q.includes("this incident") && (run.sim || !a.alerts.length)) ||
+      (q.includes("first alert") && !a.alerts.length) ||
+      (q.includes("most cars") && !a.tracks.some((t) => t.kind === "car")) ||
+      (q.includes("holding") &&
+        !a.frames.some((f) => /hold|carry/i.test(f.note || ""))) ||
+      (q.includes("before that") && !history.length);
+  }
   if (!$("reply").textContent) showConversation();
   $("question").focus({ preventScroll: true });
 };
 for (const q of [
   "Explain this frame",
   "When were the most cars visible?",
-  "What triggered alerts?",
+  "What should I check for this incident?",
+  "What happened in this video?",
+  "What triggered the first alert?",
   "What objects were in the video?",
   "What were they holding?",
   "What happened before that?",
@@ -1157,12 +1238,35 @@ $("askForm").onsubmit = async (e) => {
     }
     return;
   }
-  const result = recall(a, question, history);
+  const focus = a.alerts[selectedAlert];
+  const review =
+    focus &&
+    !a.sim &&
+    /this (?:incident|alert)|selected (?:incident|alert)|what should i (?:do|check)/i.test(
+      question,
+    )
+      ? material(a, focus, run)
+      : null;
+  const result = review
+    ? {
+        tool: "Incident review",
+        text: [focus.title, focus.detail, review.context, review.action].join(
+          " ",
+        ),
+        refs: [...new Set([focus.id, ...review.frames.map((f) => f.id)])],
+      }
+    : recall(a, question, history);
   const { imageQuestion, input } = planQA(
     question,
     result,
     context(a, result, history),
   );
+  if (review && input) {
+    input.lookup.assessment = review.answer?.answer;
+    input.lookup.action = review.action;
+    input.lookup.constraint =
+      "Describe the recorded rule and recommended check. Do not infer wrongdoing.";
+  }
   history.push({ ...result, q: question });
   history = history.slice(-8);
   const show = (el, label, text, refs) => {
@@ -1282,6 +1386,29 @@ $("askForm").onsubmit = async (e) => {
     }
   };
   if (enabled() || browserChat) return generate();
+  if (review?.answer && question === "What should I check for this incident?") {
+    const text = review.answer.answer + " " + review.action;
+    Object.assign(history.at(-1), {
+      model: review.answer.model,
+      generated: text,
+    });
+    show(
+      $("reply"),
+      review.answer.model + " · recorded review + site guidance",
+      text,
+      result.refs,
+    );
+    bottom();
+    return;
+  }
+  const prepared = questions[run.clip + "-" + question];
+  if (prepared && JSON.stringify(input) === JSON.stringify(prepared.input)) {
+    const { model, refs, answer } = prepared.answer;
+    Object.assign(history.at(-1), { model, refs, generated: answer });
+    show($("reply"), model + " · precomputed answer", answer, refs);
+    bottom();
+    return;
+  }
   // A large browser download needs explicit opt-in before its first use.
   const start = document.createElement("button");
   start.textContent = "Answer with AI · download 1.45 GB";
@@ -1299,6 +1426,10 @@ $("askForm").onsubmit = async (e) => {
 };
 paintIcons();
 $("review").inert = true;
+$("useCloud").addEventListener("change", () => {
+  closeCase();
+  panel();
+});
 const initial = new URLSearchParams(location.search).get("clip");
 demo(Object.hasOwn(examples, initial) ? initial : "delivery").catch((e) => {
   console.error(e);
@@ -1351,6 +1482,16 @@ $("historyForm").onsubmit = async (e) => {
     notify("Browser storage unavailable.");
   }
 };
+function caseBrief(r) {
+  const c = material(a, r, run);
+  return [
+    "Review status: " + c.decision,
+    "Evidence: " + c.frames.map((f) => "#" + f.id).join(", "),
+    c.context,
+    c.answer ? c.answer.model + " · " + c.answer.answer : "",
+    c.action,
+  ].filter(Boolean);
+}
 $("incidentReport").onclick = () =>
   download(
     "incident-brief.txt",
@@ -1366,6 +1507,7 @@ $("incidentReport").onclick = () =>
           a.frames[r.id - 1].description,
           r.detail,
           r.recommendation,
+          ...(a.sim ? [] : caseBrief(r)),
         ].join("\n"),
       ),
     ].join("\n\n"),

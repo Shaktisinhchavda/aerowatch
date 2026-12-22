@@ -30,6 +30,8 @@ jobs:
           curl --silent --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:4174/ > /dev/null
           SMOKE=1 npm run e2e
           node tests/memory.js
+          node tests/cases.js
+          node tests/browser-chat.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -7,10 +7,19 @@ A browser-based analyst for short, real ground-camera and drone recordings. Insp
 ## Try it in 60 seconds
 
 1. Open **Residential gate** and select the first presence alert. A four-second watch rule fires at 5.125 seconds. Review the footage before drawing conclusions about intent.
-2. Choose **More → Analyze video again** to decode the MP4 and run inference locally without the cached index. The selected watch zone and confidence carry over. This run uses video only.
+2. Choose **More → Analyze video again** to decode the MP4 and run inference locally without the cached index. Zone, confidence, timing and telemetry settings carry over. Matching bundled notes are reused.
 3. Filter **Frame index** by person, or ask “When were people visible?” Check the results against the frames.
 4. Choose **New analysis** and select a short H.264 MP4. Choose Aerial for [this drone clip](tests/approach.mp4) and optionally [the example telemetry](public/telemetry.csv). Analysis starts on the device. A high-resolution clip can take longer to process than its playback duration.
 5. Draw a rectangle over a fixed view, adjust dwell time under Rules and review any warnings. Save locally to persist the recording, telemetry and index in IndexedDB. Export downloads a JSON report without video. Delete saved flights in Library.
+
+## Incident review
+
+Select an alert and open **Review incident**. Compare the start, midpoint and trigger. Advancing through the recording never adds later notes to an earlier assessment. A possible delivery requires two people in view at once and at least three carrying cues spanning half a second. This heuristic does not verify a transfer. Flight alerts retain their original severity and instructions. Set a review status, press Save and export a brief under Activity timeline. Escalated is a local status only.
+
+- Rules accepts an optional site start time. Presence inside the zone from 22:00 inclusive until 06:00 exclusive flags a person once per track. Leave this blank if capture time is unknown.
+- Enable repeat checks to compare two outside-to-inside crossings separated by at least two seconds. Person matching requires the same continuous track. Vehicles use estimated color and class. On Toll gate crossings the three matches are candidates for visual comparison. They cannot establish identity.
+- Notes mentioning a possible fall, smoke or fire, barrier climbing or unattended item can create a visual flag after repeated affirmative cues spanning at least 0.5 seconds, with no gap over three seconds between cues. Negations are filtered heuristically. These rules were tested with text inputs. They have no measured accuracy for emergencies. They run after captions arrive and do not replace emergency procedures.
+- On the public demo the three evidence frames link to the actual MP4. Model responses are labeled. On a server or supported browser select Analyze sequence to generate a review of retrieved descriptions. A model cannot cancel a rule alert. To regenerate sample outputs with local Ollama run `node tools/reviews.js --write` and `node tools/questions.js`. Inspect new outputs before publishing. The checked-in set omits unreliable generations.
 
 ## Replay and investigate
 
@@ -28,7 +37,7 @@ The analyst resolves alert rules, counts and time offsets in the index. For visu
 
 ### Running the stronger analyst
 
-* **Public demo** runs static on GitHub Pages. Ask a question and select **Answer with AI** to enable SmolVLM 2.2B for this session. The model answers from retrieved evidence and recent conversation. Check image also sends a frame to the local model. Without the download, only indexed evidence is shown. Allow about 1.45 GB for weights and additional working memory. Browsers with limited cache may repeat the download.
+* **Public demo** runs static on GitHub Pages. Ask a question and select **Answer with AI** to enable SmolVLM 2.2B for this session. The model answers from retrieved evidence and recent conversation. Check image also sends a frame to the local model. Some example questions have a labeled 4B answer precomputed for the exact input. Otherwise the index supplies evidence until a model is enabled. Allow about 1.45 GB for weights and additional working memory. Browsers with limited cache may repeat the download.
 * **Local** with Node 24 and Ollama running, run `ollama pull qwen3-vl:4b`, `npm ci`, `npm run build`, then `npm start`. Open http://127.0.0.1:4175/ and verify the Ollama label. This also enables Qwen for upload captions. Vite preview only serves the static version.
 * **Gemini** requires a Node host running the same build and start commands. Configure GEMINI_API_KEY as a runtime secret, HOST=0.0.0.0 and the host's PORT. Never use a VITE_ variable. Provide HTTPS, access control and quota limits before public exposure. With the key set, the user must enable Gemini in settings. Gemini 3.1 Flash-Lite receives the question, retrieved notes and limited conversation context. Check image sends a selected JPEG. Bulk captions stay in the browser. Use only non-sensitive examples with the [free tier](https://ai.google.dev/gemini-api/docs/pricing). The adapter has mock coverage only.
 
@@ -37,7 +46,7 @@ On an RTX 3050 laptop with 4 GB VRAM and 16 GB RAM, Qwen3-VL 4B included the tar
 
 ## Visual memory and reproducibility
 
-- Open **Residential gate**, select the first alert and ask “What were they holding?” Then ask “What happened before that?” The answer points to the frame one second before the main citation. Use **Ask the image directly** to run a separate visual question on the first linked image. If no lookup is available, the current image is available for inspection.
+- Open **Residential gate**, select the first alert and ask “What were they holding?” Then ask “What happened before that?” The answer points to the frame one second before the main citation. Use **Check image** to run a separate visual question on the first linked image. If no lookup is available, the current image is available for inspection.
 - [Qwen3-VL 2B](https://ollama.com/library/qwen3-vl:2b) read all 96 gate frames locally. The other five examples have notes for every frame as well. For those recordings the missing images between single-frame samples were processed as numbered contact sheets of up to twelve images each. Each image has a separate note. Adjacent notes can repeat or include mistakes. The cached model notes sit beside the frame files. On a clean checkout without note files, install OpenCV and requests, run Ollama with qwen3-vl:2b, then run `python tools/annotate.py delivery door van sidewalk gate lot`, then `python tools/fill_notes.py door van sidewalk gate lot`. Existing frame IDs are skipped. Remove the corresponding generated cache before replacing source footage.
 - For your own MP4 choose **New analysis → Visual reasoning**. YOLO runs on each frame first so notes never stall alerts. Select every second or every frame for a second pass with [SmolVLM 2.2B](https://huggingface.co/HuggingFaceTB/SmolVLM-Instruct), about 1.45 GB from Hugging Face on first use. The default upload reads every frame after detection. Re-running a bundled video recomputes detections and reuses time-matched notes for the same clip. Open **Visual notes & AI settings** to replace selected notes. The panel compares each frame with its predecessor and calculates dwell duration from past observations. Press the left and right arrows to review the change from frame 41 to frame 42, then ask “Explain this frame.”
 - Weighted word matching uses a small alias list. Short-term memory retains eight question turns. Rule changes clear prior answers. The brief aggregates recurring descriptions and flags possible person-presence disagreements. The model may misidentify the parcel or miss an occluded subject. Alerts are independent of generated text.
@@ -58,6 +67,8 @@ npm exec -- vite preview --port 4174
 # From a second terminal with Google Chrome installed
 npm run e2e
 npm run scenarios
+node tests/cases.js
+node tests/browser-chat.js
 npm run evaluate
 # Optional, with the local Ollama server and npm start on port 4175
 node tools/llm-test.js

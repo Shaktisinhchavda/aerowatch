@@ -1,0 +1,121 @@
+{
+  "delivery-42-Person dwelling in zone": {
+    "input": {
+      "question": "Explain the observed activity leading to this alert in one short sentence. Mention only corroborated observations. Never infer criminal intent or permission.",
+      "lookup": {
+        "rule": "Person dwelling in zone",
+        "measurement": "person #2 observed for 4 s in the marked area. Verify camera motion.",
+        "context": "29 notes describe an item being held or carried. A delivery is plausible."
+      },
+      "evidence": [
+        {
+          "id": 10,
+          "t": 1.125,
+          "observation": "A man in a white shirt and light pants stands behind a blue gate, holding a yellow object, with greenery and a building visible in the background.",
+          "siteTime": null
+        },
+        {
+          "id": 26,
+          "t": 3.125,
+          "observation": "Two men stand at a gate, one in a blue shirt lifts a yellow object above the gate, the other in a pink shirt holds it up.  ",
+          "siteTime": null
+        },
+        {
+          "id": 42,
+          "t": 5.125,
+          "observation": "A man in a pink shirt holds a stack of yellow items above his head, facing another man standing behind a gate.",
+          "siteTime": null
+        }
+      ]
+    },
+    "answer": {
+      "answer": "A man in a pink shirt holds a stack of yellow items above his head while another man stands behind a gate.",
+      "refs": [
+        42
+      ],
+      "model": "qwen3-vl:4b"
+    }
+  },
+  "door-58-Person dwelling in zone": {
+    "input": {
+      "question": "Explain the observed activity leading to this alert in one short sentence. Mention only corroborated observations. Never infer criminal intent or permission.",
+      "lookup": {
+        "rule": "Person dwelling in zone",
+        "measurement": "person #1 observed for 4 s in the marked area. Verify camera motion.",
+        "context": "Review the sequence before deciding whether to intervene."
+      },
+      "evidence": [
+        {
+          "id": 26,
+          "t": 3.125,
+          "observation": "A delivery person walks away from a house",
+          "siteTime": null
+        },
+        {
+          "id": 42,
+          "t": 5.125,
+          "observation": "A person with a red backpack walks towards a house",
+          "siteTime": null
+        },
+        {
+          "id": 58,
+          "t": 7.125,
+          "observation": "A person in red uniform carries a red box to a house door",
+          "siteTime": null
+        }
+      ]
+    },
+    "answer": {
+      "answer": "A person in red uniform carries a red box to a house door.",
+      "refs": [
+        58
+      ],
+      "model": "qwen3-vl:4b"
+    }
+  },
+  "lot-121-Extended zone presence": {
+    "input": {
+      "question": "Explain the observed activity leading to this alert in one short sentence. Mention only corroborated observations. Never infer criminal intent or permission.",
+      "lookup": {
+        "rule": "Extended zone presence",
+        "measurement": "car #3 observed for 5 s in the marked area. Verify camera motion.",
+        "context": "Review the sequence before deciding whether to intervene."
+      },
+      "evidence": [
+        {
+          "id": 1,
+          "t": 0,
+          "observation": "No people visible in the parking lot scene.",
+          "siteTime": null,
+          "altitude": 34,
+          "battery": 24
+        },
+        {
+          "id": 61,
+          "t": 2.5,
+          "observation": "a red car is parked",
+          "siteTime": null,
+          "altitude": 34,
+          "battery": 24
+        },
+        {
+          "id": 121,
+          "t": 5,
+          "observation": "No people visible in the parking lot scene.",
+          "siteTime": null,
+          "altitude": 35,
+          "battery": 23
+        }
+      ]
+    },
+    "answer": {
+      "answer": "Car #3 was observed in the marked area for 5 seconds, with no people visible in the parking lot scene during the sequence.",
+      "refs": [
+        1,
+        61,
+        121
+      ],
+      "model": "qwen3-vl:4b"
+    }
+  }
+}

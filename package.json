@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "On-device drone video analysis and flight review",
   "scripts": {
-    "test": "node --test tests/unit.test.js tests/api.test.js",
+    "test": "node --test tests/unit.test.js tests/api.test.js tests/incidents.test.js",
     "dev": "vite",
     "build": "vite build --base=./",
     "e2e": "node tests/browser.js",

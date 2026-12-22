@@ -142,6 +142,7 @@
                 <p id="change"></p>
                 <h3 id="verdict">Rule check</h3>
                 <p id="assessment"></p>
+                <button id="openCase" hidden>Review incident ↓</button>
               </div>
             </section>
             <section id="chat" hidden>
@@ -208,6 +209,34 @@
             </div>
           </article>
         </div>
+        <section id="case" hidden>
+          <div class="caseTop">
+            <div>
+              <span>Incident review</span>
+              <h3 id="caseTitle"></h3>
+            </div>
+            <select id="caseState" aria-label="Review status">
+              <option>Open</option>
+              <option>Reviewed</option>
+              <option>Escalated</option>
+              <option>False alarm</option>
+            </select>
+          </div>
+          <div id="caseFacts"></div>
+          <div class="caseGrid">
+            <div id="caseSteps"></div>
+            <div>
+              <div id="caseModel"></div>
+              <p id="caseAnswer"></p>
+              <p id="caseContext"></p>
+              <div class="nextAction">
+                <strong>Recommended check</strong>
+                <p id="caseAction"></p>
+              </div>
+              <button id="caseAnalyze" hidden>Analyze sequence</button>
+            </div>
+          </div>
+        </section>
         <div id="memory">
           <details id="memoryDetails">
             <summary>Analysis settings &amp; visual notes</summary>
@@ -398,6 +427,16 @@
         </div>
         <div class="body">
           <label
+            >Recording start · site time (optional)<input
+              type="time"
+              step="1"
+              id="startTime"
+          /></label>
+          <label class="check"
+            ><input type="checkbox" id="repeats" />Review repeat entries by
+            person track or vehicle color and class</label
+          >
+          <label
             >Flight radius from first GPS reading (m, optional)<input
               type="number"
               min="1"
@@ -421,9 +460,11 @@
               required
           /></label>
           <p>
-            An object center must stay inside the rectangle. Gaps over 0.5
-            seconds break a track. The zone is fixed to the image, so use a
-            stationary view to assess loitering.
+            Setting a site time enables person alerts between 22:00 and 06:00
+            inside the zone. Repeat entries must be at least two seconds apart.
+            Color matches cannot establish identity. An object center must stay
+            inside the rectangle. Gaps over 0.5 seconds break a track. The zone
+            is fixed to the image, so use a stationary view to assess loitering.
           </p>
           <p>
             Flight rules flag battery at or below 20% in flight and altitude

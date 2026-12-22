@@ -154,6 +154,14 @@ export function timeOf(a, t) {
     : null;
 }
 export const advice = {
+  "After-hours presence": [
+    "High",
+    "Check the site clock and approved visitor schedule.",
+  ],
+  "Repeated approach": [
+    "Review",
+    "Review both crossings for camera movement or a repeated visit.",
+  ],
   "Flight boundary": [
     "High",
     "Confirm GPS accuracy and ask the pilot to verify the approved operating area.",

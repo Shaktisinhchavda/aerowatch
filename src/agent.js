@@ -1,3 +1,4 @@
+import { watchActivity, cueAlerts } from "./incidents.js";
 import { explainFrame } from "./frame.js";
 import { observe, advice, describe, timeOf } from "./scenarios.js";
 import { iou } from "./boxes.js";
@@ -60,12 +61,18 @@ export class Analyst {
   alerts = [];
   entries = [];
   cursor = -1;
+  nightTracks = new Set();
+  priorEntries = new Map();
+  cues = new Map();
+  lastNote = 0;
   low = false;
   high = false;
   constructor({
     overview,
     sim = false,
     radius = 0,
+    startTime = "",
+    repeats = false,
     restricted = false,
     telemetry = [],
     zone = null,
@@ -74,6 +81,8 @@ export class Analyst {
   } = {}) {
     this.overview = overview;
     this.radius = radius;
+    this.startTime = startTime;
+    this.repeats = repeats;
     this.sim = sim;
     this.restricted = restricted;
     this.threshold = threshold;
@@ -263,10 +272,44 @@ export class Analyst {
         zoneSeconds: inZone ? t - match.since : 0,
       });
     }
+    if (!this.sim) {
+      watchActivity(this, frame, alert);
+      if (frame.note) this.lastNote = id;
+      this.alerts.push(...cueAlerts(frame, this.cues));
+    }
     frame.description = describe(this, frame);
     if (!this.sim) frame.analysis = explainFrame(this, frame);
     this.frames.push(frame);
     return frame;
+  }
+  updateNote(id, data) {
+    const frame = this.frames[id - 1];
+    Object.assign(frame, data);
+    // A replacement can create or retract a caption flag. Replay only the caption rules.
+    if (id > this.lastNote) {
+      this.lastNote = id;
+      const generated = cueAlerts(frame, this.cues);
+      if (generated.length) {
+        this.alerts.push(...generated);
+        this.alerts.sort((x, y) => x.id - y.id);
+        frame.analysis = explainFrame(this, frame);
+      }
+      return generated;
+    }
+    const previous = this.alerts.filter((r) => r.type === "visual");
+    this.cues.clear();
+    const next = this.frames.flatMap((f) => cueAlerts(f, this.cues));
+    this.alerts = this.alerts
+      .filter((r) => r.type !== "visual")
+      .concat(next)
+      .sort((x, y) => x.id - y.id);
+    for (const r of [...previous, ...next]) {
+      const f = this.frames[r.id - 1];
+      f.analysis = explainFrame(this, f);
+    }
+    return next.filter(
+      (n) => !previous.some((r) => r.id === n.id && r.title === n.title),
+    );
   }
   search({ kind, from = 0, to = Infinity, color, track } = {}) {
     return this.frames.filter(
@@ -317,8 +360,10 @@ export function summary(a) {
     ...new Set(a.tracks.filter((t) => t.hits >= 3).map((t) => t.kind)),
   ];
   const flight = a.alerts.filter((r) => r.type === "flight").length;
-  const zone = a.alerts.length - flight;
+  const visual = a.alerts.filter((r) => r.type === "visual").length;
+  const zone = a.alerts.length - flight - visual;
   const details = [
+    visual && visual + " visual " + (visual === 1 ? "flag" : "flags"),
     zone && zone + " zone " + (zone === 1 ? "alert" : "alerts"),
     flight && flight + " flight " + (flight === 1 ? "warning" : "warnings"),
   ].filter(Boolean);

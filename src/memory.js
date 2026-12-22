@@ -38,6 +38,7 @@ export function record(a, f) {
     analysis: f.analysis,
     changes: f.changes,
     telemetry: f.telemetry,
+    siteTime: f.siteTime,
     alerts: a.alerts.filter((r) => r.id === f.id).map((r) => r.title),
   };
 }
@@ -318,12 +319,10 @@ export function context(a, result, history) {
     if (!refs.size) for (const f of a.frames.slice(-6)) refs.add(f.id);
   }
   return {
-    recent: history
-      .slice(-2)
-      .map((t) => ({
-        question: t.q,
-        answer: (t.generated || t.text || "").slice(0, 200),
-      })),
+    recent: history.slice(-2).map((t) => ({
+      question: t.q,
+      answer: (t.generated || t.text || "").slice(0, 200),
+    })),
     evidence: [...refs].slice(0, 9).map((id) => {
       const f = a.frames[id - 1];
       return {
