@@ -10,7 +10,9 @@ const app = process.argv[2];
 if (!app) console.warn("No app address given, so the report has no app link.");
 await p.evaluate((app) => {
   const link = document.querySelector(".links a");
-  app ? (link.href = app) : link.remove();
+  if (!app) return link.remove();
+  link.href = app;
+  link.textContent = "Live app: " + new URL(app).host;
 }, app);
 const missing = await p.evaluate(() =>
   [...document.images].filter((i) => !i.naturalWidth).map((i) => i.src),
