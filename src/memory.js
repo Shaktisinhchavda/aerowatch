@@ -311,17 +311,31 @@ export function context(a, result, history) {
       if (neighbor) refs.add(neighbor.id);
     }
   }
-  if (!refs.size && !a.sim) chapters(a).forEach((c) => refs.add(c.id));
+  if (!refs.size) {
+    if (result.tool === "Help")
+      for (const id of history.at(-1)?.refs || []) refs.add(id);
+    if (!a.sim) chapters(a).forEach((c) => refs.add(c.id));
+    if (!refs.size) for (const f of a.frames.slice(-6)) refs.add(f.id);
+  }
   return {
     recent: history
       .slice(-2)
-      .map((t) => ({ question: t.q, answer: (t.text || "").slice(0, 160) })),
+      .map((t) => ({
+        question: t.q,
+        answer: (t.generated || t.text || "").slice(0, 200),
+      })),
     evidence: [...refs].slice(0, 9).map((id) => {
       const f = a.frames[id - 1];
       return {
         id,
         t: f.t,
-        observation: f.note || f.description,
+        observation: (f.note || f.description || "").slice(0, 300),
+        detections: [...new Set(f.boxes?.map((b) => b.kind))],
+        alerts: a.alerts
+          .filter((x) => x.id === id)
+          .map((x) => x.title + " " + (x.detail || "")),
+        battery: f.telemetry?.bat,
+        altitude: f.telemetry?.alt,
         changes: f.changes,
       };
     }),

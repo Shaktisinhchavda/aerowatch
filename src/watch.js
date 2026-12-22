@@ -1,3 +1,4 @@
+import { citedFrames } from "./language.js";
 import { enabled, provider, imageQuery } from "./provider.js";
 import { chapters, assess } from "./memory.js";
 import { clock } from "./agent.js";
@@ -60,16 +61,7 @@ function waitEvent(node, type, signal) {
 let idleWorker, releaseTimer;
 export async function inspect(source, frames, mode, signal, update, question) {
   const useAPI = enabled() && (provider.type === "ollama" || !!question);
-  const worker = useAPI
-    ? null
-    : (idleWorker ??
-      new Worker(new URL("./reader.js", import.meta.url), {
-        type: "module",
-      }));
-  if (worker) {
-    clearTimeout(releaseTimer);
-    idleWorker = null;
-  }
+  const worker = useAPI ? null : takeWorker();
   let completed = false;
   const clip = document.createElement("video");
   clip.muted = true;
@@ -114,52 +106,79 @@ export async function inspect(source, frames, mode, signal, update, question) {
       update(status);
       const note = useAPI
         ? await imageQuery(blob, f, question, signal)
-        : await new Promise((resolve, reject) => {
-            const timeout = setTimeout(
-              () =>
-                cleanup(
-                  Error("Model timed out. Check the download and retry."),
-                ),
-              600000,
-            );
-            const cancel = () => cleanup(Error("Stopped"));
-            function cleanup(error, text) {
-              clearTimeout(timeout);
-              signal.removeEventListener("abort", cancel);
-              error ? reject(error) : resolve(text);
-            }
-            signal.addEventListener("abort", cancel);
-            worker.onerror = (e) =>
-              cleanup(Error(e.message || "Worker failed"));
-            worker.onmessage = ({ data }) => {
-              if (data.progress)
-                return update(
-                  "Downloading vision model · " +
-                    data.progress.split("/").pop(),
-                );
-              if (!data.text)
-                return cleanup(Error(data.error || "Empty caption"));
-              cleanup(null, data.text);
-            };
-            worker.postMessage({
-              base: new URL("./", location.href).href,
-              blob,
-              question,
-            });
-          });
+        : await runWorker(worker, { blob, question }, signal, update);
       if (!signal.aborted) update(status, f.id, note);
     }
     completed = true;
   } finally {
-    if (worker && completed && !signal.aborted && !idleWorker) {
-      worker.onmessage = worker.onerror = null;
-      idleWorker = worker;
-      releaseTimer = setTimeout(() => {
-        worker.terminate();
-        idleWorker = null;
-      }, 180000);
-    } else worker?.terminate();
+    releaseWorker(worker, completed, signal);
     clip.removeAttribute("src");
     clip.load();
+  }
+}
+
+function takeWorker() {
+  const worker =
+    idleWorker ??
+    new Worker(new URL("./reader.js", import.meta.url), {
+      type: "module",
+    });
+  if (worker) {
+    clearTimeout(releaseTimer);
+    idleWorker = null;
+  }
+  return worker;
+}
+function releaseWorker(worker, completed, signal) {
+  if (worker && completed && !signal.aborted && !idleWorker) {
+    worker.onmessage = worker.onerror = null;
+    idleWorker = worker;
+    releaseTimer = setTimeout(() => {
+      worker.terminate();
+      idleWorker = null;
+    }, 180000);
+  } else worker?.terminate();
+}
+function runWorker(worker, payload, signal, update) {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(
+      () => cleanup(Error("Model timed out. Check the download and retry.")),
+      600000,
+    );
+    const cancel = () => cleanup(Error("Stopped"));
+    function cleanup(error, text) {
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", cancel);
+      error ? reject(error) : resolve(text);
+    }
+    signal.addEventListener("abort", cancel);
+    worker.onerror = (e) => cleanup(Error(e.message || "Worker failed"));
+    worker.onmessage = ({ data }) => {
+      if (data.status) return update(data.status);
+      if (data.progress)
+        return update("Loading SmolVLM · " + data.progress.split("/").pop());
+      if (!data.text) return cleanup(Error(data.error || "Empty response"));
+      cleanup(null, data.text);
+    };
+    worker.postMessage({
+      base: new URL("./", location.href).href,
+      ...payload,
+    });
+  });
+}
+export async function browserAnswer(input, signal, update) {
+  const worker = takeWorker();
+  let completed = false;
+  try {
+    const answer = await runWorker(worker, { input }, signal, update);
+    completed = true;
+    const refs = input.evidence.map((f) => f.id);
+    const cited = citedFrames(answer);
+    if (cited.some((id) => !refs.includes(id)))
+      throw Error("Unverified frame reference.");
+    return { model: "SmolVLM 2.2B", answer, refs };
+  } finally {
+    releaseWorker(worker, completed, signal);
   }
 }

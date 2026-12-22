@@ -15,7 +15,7 @@ import {
   queryModel,
 } from "./provider.js";
 import { recall, context, briefing } from "./memory.js";
-import { paintMemory, inspect } from "./watch.js";
+import { paintMemory, inspect, browserAnswer } from "./watch.js";
 import { db, persist, forget, recallSaved } from "./storage.js";
 import {
   createIcons,
@@ -1096,6 +1096,7 @@ function showConversation() {
   }
   list.scrollTop = list.scrollHeight;
 }
+let browserChat = false;
 $("askForm").onsubmit = async (e) => {
   e.preventDefault();
   let question = $("question").value.trim();
@@ -1173,7 +1174,8 @@ $("askForm").onsubmit = async (e) => {
       .join("");
     el.replaceChildren(b, document.createTextNode(text), div);
   };
-  show($("reply"), result.tool, result.text, result.refs);
+  const showIndex = () =>
+    show($("reply"), "Evidence · " + result.tool, result.text, result.refs);
   const frame =
     a.frames[result.refs[0] - 1] || (result.tool === "Help" ? current : null);
   if (!run.sim && frame && result.tool !== "Evidence limits") {
@@ -1226,38 +1228,74 @@ $("askForm").onsubmit = async (e) => {
       }
     };
   }
-  if (!enabled() || result.tool === "Evidence limits" || run.sim) return;
-  // Send only bounded, retrieved observations. No pixels during text Q&A.
-  if (!input) return;
-  const button = $("askForm").querySelector("button");
-  const controller = (draft = new AbortController());
-  $("reason").textContent = "Reviewing evidence with " + modelLabel() + "…";
-  button.disabled = true;
-  try {
-    const generated = await queryModel(input, controller.signal);
-    if (chatRequest !== request) return;
-    const turn = history.at(-1);
-    if (turn?.q === question) {
-      turn.generated = generated.answer;
-      turn.model = generated.model;
-    }
-    show(
-      $("reason"),
-      generated.model + " · interpretation",
-      generated.answer,
-      generated.refs,
+  if (!input) return showIndex();
+  const generate = async () => {
+    if (request !== chatRequest) return;
+    $("reply").replaceChildren();
+    const button = $("askForm").querySelector("button");
+    const controller = (draft = new AbortController());
+    const statusText = document.createTextNode(
+      "Reviewing evidence with " + modelLabel() + "…",
     );
-  } catch (e) {
-    if (chatRequest === request && !controller.signal.aborted)
-      $("reason").textContent =
-        e.message + " Indexed evidence remains available.";
-  } finally {
-    if (request === chatRequest) {
-      button.disabled = false;
-      draft = null;
-      bottom();
+    const stop = document.createElement("button");
+    stop.textContent = "Stop";
+    stop.onclick = () => {
+      controller.abort();
+      $("reason").replaceChildren();
+      showIndex();
+    };
+    $("reason").replaceChildren(statusText, stop);
+    bottom();
+    button.disabled = true;
+    try {
+      const generated = enabled()
+        ? await queryModel(input, controller.signal)
+        : await browserAnswer(input, controller.signal, (status) => {
+            if (request === chatRequest) statusText.textContent = status;
+          });
+      if (chatRequest !== request || controller.signal.aborted) return;
+      const turn = history.at(-1);
+      if (turn?.q === question) {
+        turn.generated = generated.answer;
+        turn.model = generated.model;
+        turn.refs = generated.refs;
+      }
+      $("reason").replaceChildren();
+      show(
+        $("reply"),
+        generated.model + " · answer",
+        generated.answer,
+        generated.refs,
+      );
+    } catch (e) {
+      if (chatRequest === request && !controller.signal.aborted) {
+        $("reason").textContent =
+          "AI answer unavailable. " + e.message.slice(0, 120);
+        showIndex();
+      }
+    } finally {
+      if (request === chatRequest) {
+        button.disabled = false;
+        draft = null;
+        bottom();
+      }
     }
-  }
+  };
+  if (enabled() || browserChat) return generate();
+  // A large browser download needs explicit opt-in before its first use.
+  const start = document.createElement("button");
+  start.textContent = "Answer with AI · download 1.45 GB";
+  start.onclick = () => {
+    browserChat = true;
+    $("engineName").textContent = "SmolVLM 2.2B · local";
+    generate();
+  };
+  $("reason").replaceChildren(start);
+  showIndex();
+  requestAnimationFrame(() => {
+    if (chatRequest === request && start.isConnected)
+      start.scrollIntoView({ block: "nearest" });
+  });
 };
 paintIcons();
 $("review").inert = true;

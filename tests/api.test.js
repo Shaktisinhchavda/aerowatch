@@ -120,9 +120,20 @@ test("resolve time once and keep measured alert answers authoritative", () => {
   assert.deepEqual(plan.input.evidence, [ctx.evidence[0]]);
   assert.deepEqual(plan.input.recent, []);
   assert.doesNotMatch(plan.imageQuestion, /before/);
-  assert.equal(
-    planQA("Why did the alert trigger?", { tool: "Rules", refs: [35] }, ctx)
-      .input,
-    undefined,
+  const alert = planQA(
+    "Why did the alert trigger?",
+    { tool: "Rules", refs: [35], text: "4 seconds in zone" },
+    ctx,
+  );
+  assert.equal(alert.input.question, "Why did the alert trigger?");
+  assert.match(alert.input.lookup.record, /4 seconds/);
+  assert.deepEqual(alert.input.recent, ctx.recent);
+});
+
+import { citedFrames } from "../src/language.js";
+test("Track identifiers are distinct from source frames", () => {
+  assert.deepEqual(
+    citedFrames("Person #2 and track #4 appear in frame 42 and #51."),
+    [42, 51],
   );
 });

@@ -22,11 +22,12 @@ try {
       null,
       { timeout: 170000 },
     );
-    const reason = await p.innerText("#reason");
-    if (q.startsWith("Why")) assert.equal(reason.trim(), "");
-    else assert.match(reason, /qwen3-vl:4b/);
+    const reason = await p.innerText("#reply");
+    if (q.startsWith("Why")) assert.match(reason, /4\s*s|four seconds/i);
+    assert.match(reason, /qwen3-vl:4b/);
     if (q.startsWith("What happened")) {
       assert.match(reason, /#35 /);
+      assert.match(reason, /yellow|gate|hold|lift/i);
       assert.doesNotMatch(reason, /#27 /);
     }
     console.log(q, await p.innerText("#reason"), await p.innerText("#reply"));

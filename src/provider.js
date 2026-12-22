@@ -17,7 +17,7 @@ function update() {
   $("cloudOptions").hidden = !remote;
   $("engineName").textContent = online
     ? provider.model
-    : "Browser · indexed answers";
+    : "Browser · AI available";
   $("engineMode").textContent = online
     ? remote
       ? "Gemini · cloud"
@@ -27,7 +27,7 @@ function update() {
     ? remote
       ? "Gemini receives your questions and retrieved evidence. Inspecting an image sends one selected frame. Bulk analysis stays in the browser."
       : "Ollama reads images and answers questions on this computer. The index supplies timestamps and alert rules."
-    : "Answers use your local evidence index. For direct image questions, SmolVLM 2.2B downloads about 1.45 GB on first use.";
+    : "Choose Answer with AI to generate responses from the frame index with SmolVLM 2.2B. The first download is about 1.45 GB.";
   $("readHelp").textContent =
     provider.type === "ollama"
       ? "Captions use " + provider.model + " on this computer."

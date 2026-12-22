@@ -1,3 +1,4 @@
+import { citedFrames } from "./src/language.js";
 // Only this server module reads secrets. No keys or custom upstream URLs in requests.
 const schema = {
   type: "object",
@@ -129,15 +130,17 @@ export async function infer(input, env, send = fetch, signal) {
   // One input image has unambiguous provenance. Never invent a multi-frame citation.
   const refs = Array.isArray(parsed.refs) ? [...new Set(parsed.refs)] : [];
   if (image && !refs.length) refs.push(rows[0].id);
-  const cited = [...parsed.answer.matchAll(/(?:#|frame\s+)(\d+)/gi)].map((m) =>
-    Number(m[1]),
-  );
+  const cited = citedFrames(parsed.answer);
   if (
     !refs.length ||
     [...refs, ...cited].some((id) => !rows.some((row) => row.id === id))
   )
     reject(422, "Unverified citations. Showing the original evidence.");
-  return { answer: parsed.answer.trim(), refs, model };
+  return {
+    answer: parsed.answer.trim().replace(/\s*Refs?:\s*\[[\d, ]+\]\.?$/i, ""),
+    refs,
+    model,
+  };
 }
 export function makeApi(env = process.env, send = fetch) {
   const info = provider(env);
