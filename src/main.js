@@ -979,6 +979,7 @@ async function library() {
   function row(name, open, del) {
     const div = document.createElement("div");
     div.className = "saved";
+    div.dataset.source = del ? "local" : "example";
     const b = document.createElement("button");
     b.textContent = name;
     b.onclick = open;
@@ -992,11 +993,11 @@ async function library() {
     list.append(div);
   }
   for (const [key, ex] of Object.entries(examples))
-    row(ex.name + " · Video", () => demo(key));
+    row(ex.name + " · Example", () => demo(key));
   for (const k of keys) {
     const item = await store.get("runs", k);
     row(
-      item.name + " · " + item.raw.length + " frames",
+      item.name + " · Saved locally · " + item.raw.length + " frames",
       async () => setRun(await store.get("runs", k)),
       async () => {
         if (confirm("Delete the local copy of this video and index?")) {

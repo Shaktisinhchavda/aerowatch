@@ -127,16 +127,16 @@ try {
     await page.reload();
     await wait("#items .event");
     await click("[data-view=library]");
-    await wait("#saved .saved:nth-child(7)");
+    await wait("#saved [data-source=local]");
     await click("#historyForm button");
     await wait("#prior button");
     assert.match(await page.innerText("#prior"), /frames/);
-    await click("#saved .saved:nth-child(7) button:first-child");
+    await click("#saved [data-source=local] button:first-child");
     await wait("#items .event");
     assert.match(await page.innerText("#items"), /Low battery/);
     await click("[data-view=library]");
     page.once("dialog", (dialog) => dialog.accept());
-    await click("#saved .saved:nth-child(7) button:last-child");
+    await click("#saved [data-source=local] button:last-child");
     await page.waitForFunction(
       () => document.querySelectorAll(".saved").length === 6,
     );

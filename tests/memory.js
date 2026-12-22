@@ -66,7 +66,7 @@ try {
   assert.match(await p.innerText("#results"), /yellow/i);
   await click("[data-view=library]");
   p.once("dialog", (d) => d.accept());
-  await click("#saved .saved:last-child button:last-child");
+  await click("#saved [data-source=local] button:last-child");
   await p.waitForFunction(
     () => document.querySelectorAll(".saved").length === 6,
   );

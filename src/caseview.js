@@ -140,6 +140,8 @@ export function displayCase(a, run, r, video, onUpdate) {
           });
       if (shown !== identity) return;
       (run.assessments ??= {})[c.key] = { input: c.input, answer };
+      // A live rerun can produce identical text. Clear the pending controls even then.
+      closeCase();
       onUpdate("Analysis linked to the incident.");
     } catch (e) {
       if (shown === identity) {

@@ -37,6 +37,20 @@ try {
   await p.waitForSelector("#imageAnswer button", { timeout: 160000 });
   console.log(await p.innerText("#imageAnswer"));
   await p.screenshot({ path: "tmp/local-qa.png" });
+  for (let n = 0; n < 2; n++) {
+    await p.click("#caseAnalyze");
+    await p.waitForFunction(
+      () =>
+        document
+          .getElementById("caseModel")
+          .textContent.includes("generated here") &&
+        document.getElementById("caseAnalyze").textContent === "Reassess",
+      null,
+      { timeout: 155000 },
+    );
+    assert.match(await p.innerText("#caseAnswer"), /yellow|gate/i);
+  }
+  console.log("PASS two consecutive live incident reviews");
 } finally {
   await b.close();
 }

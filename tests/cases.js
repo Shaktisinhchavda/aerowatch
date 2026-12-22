@@ -39,8 +39,12 @@ try {
   await p.waitForFunction(() =>
     document.getElementById("toast").textContent.includes("index saved"),
   );
+  await p.reload();
+  await p.waitForSelector("#items .event");
+  assert.equal(await p.inputValue("#caseState"), "Open");
   await p.click("[data-view=library]");
-  await p.click("#saved .saved:first-child button");
+  await p.click('#saved [data-source="local"] button:first-child');
+  await p.waitForSelector("#caseState");
   assert.equal(await p.inputValue("#caseState"), "Reviewed");
   await p.click("#settings");
   await p.fill("#startTime", "23:59:58");
