@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<title>AeroWatch: Drone Security Analyst Agent</title>
+<style>
+@font-face { font-family: Inter; src: url("../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"); font-weight: 100 900; }
+@page { size: A4; margin: 13mm 16mm 14mm; }
+* { box-sizing: border-box; }
+body { font: 10pt/1.46 Inter, Arial, sans-serif; color: #21333f; margin: 0; }
+h1 { font-size: 25pt; line-height: 1.12; letter-spacing: -0.035em; color: #10202d; margin: 0 0 10px; }
+h2 { font-size: 16pt; letter-spacing: -0.025em; color: #10202d; margin: 0 0 7px; break-after: avoid; }
+h3 { font-size: 11pt; color: #0d6655; margin: 14px 0 3px; break-after: avoid; }
+p { margin: 0 0 8px; } ul, ol { margin: 0 0 8px; padding-left: 18px; } li { margin-bottom: 3px; }
+section { margin-top: 22px; } section.new { break-before: page; }
+body { print-color-adjust: exact; } h2 + p, h3 + p { break-before: avoid; }
+a { color: #0d6655; font-weight: 600; text-decoration: none; }
+.lead { font-size: 11.5pt; color: #3d5260; }
+.links { display: flex; gap: 20px; margin: 12px 0 14px; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 11px; font-size: 9.1pt; line-height: 1.42; break-inside: avoid; }
+th { background: #10202d; color: #fff; text-align: left; padding: 6px 9px; font-weight: 600; }
+td { border-bottom: 1px solid #dce4e8; padding: 6px 9px; vertical-align: top; }
+tr { break-inside: avoid; } tr.pick td { background: #e6f6f0; font-weight: 600; }
+figure { margin: 8px 0 12px; break-inside: avoid; } figure img { width: 100%; border: 1px solid #d5dee3; border-radius: 7px; display: block; }
+figcaption { font-size: 8.6pt; color: #5b6f7b; margin-top: 4px; }
+.box { background: #e6f6f0; border-radius: 8px; padding: 10px 14px; margin: 10px 0; break-inside: avoid; }
+.box b { color: #0d6655; }
+.two { break-inside: avoid; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .shots td img { width: 104px; border-radius: 4px; display: block; }
+code { font: 8.8pt Consolas, monospace; background: #eef2f4; padding: 1px 4px; border-radius: 3px; }
+svg text { font-family: Inter; }
+</style>
+
+<h1>AeroWatch: a drone security analyst that shows its evidence</h1>
+<p class="lead">A docked drone produces hours of footage and only a few moments that matter. Ask AeroWatch about a recording and it investigates: it searches the footage, opens the frames it needs, and answers with links to its evidence.</p>
+<div class="links"><a href="#">Open the live app</a><span>Shaktisinh Chavda, 22 December 2026</span></div>
+<figure><img src="../tmp/fig-agent.png" /><figcaption>Real drone footage. The agent checked the alert, then explained it. Each time in the answer opens its frame.</figcaption></figure>
+<h3>Try it in three minutes</h3>
+<ol>
+<li>On <b>Sidewalk presence</b>, choose “Why was the first alert raised, and does it need action?” and watch the steps. Click a time in the answer.</li>
+<li>Open <b>Front door approach</b> and ask “What happened two seconds before the alert?”</li>
+<li>Say “Alert me if someone stays longer than 3 seconds” and approve the change it suggests.</li>
+<li>Choose <b>Add recording</b> to run the whole pipeline on your own MP4.</li>
+</ol>
+<div class="box"><b>Main findings.</b> With Gemini the agent answered 13 of 13 test questions and 9 of 12 about footage it had never seen. A 4B model on a laptop managed 11 and 6. The most serious mistakes were citing a frame it had never opened and describing people who were not there. Both came from my prompts, which I changed. It can still miss small people seen from above. </div>
+
+<section class="new">
+<h2>1. Feature spec</h2>
+<p><b>Value to a property owner.</b> Nobody watches a full day of patrol video. The owner needs three things: to be told quickly when something needs attention, to check in seconds whether it really does, and to ask about earlier activity without searching footage.</p>
+<table>
+<tr><th style="width:23%">Requirement</th><th>What the agent must do</th><th style="width:36%">How to check it</th></tr>
+<tr><td><b>Alert with a reason</b></td><td>Apply security and flight-safety rules to every frame. State the measurement that triggered the rule and recommend a next check.</td><td>Front door approach raises one alert at 7.1 s, after 4 s in the watch zone.</td></tr>
+<tr><td><b>Investigate questions</b></td><td>Decide which evidence a question needs, gather it, look at the images and answer. Say so when the footage does not show it.</td><td>The steps are listed above every answer.</td></tr>
+<tr><td><b>Prove every answer</b></td><td>Index every frame by time, object and description. Link claims to frames the agent was actually shown.</td><td>Click any time in an answer.</td></tr>
+</table>
+<h2 style="margin-top:18px">2. Architecture</h2>
+<svg viewBox="0 0 720 300" width="100%" font-size="10.5">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#587080"/></marker></defs>
+<g fill="none" stroke="#587080" stroke-width="1.4" marker-end="url(#a)"><path d="M130 47H166"/><path d="M130 117H318V88"/><path d="M296 47H332"/><path d="M462 55H508"/><path d="M397 88V196"/><path d="M590 88V120"/><path d="M590 176V196"/><path d="M508 222H464"/><path d="M464 240H508"/><path d="M130 222H332"/><path d="M332 240H130"/></g>
+<g stroke="#c9d6dc" fill="#f2f6f8"><rect x="4" y="24" width="126" height="46" rx="7"/><rect x="4" y="94" width="126" height="46" rx="7"/><rect x="166" y="24" width="130" height="46" rx="7"/><rect x="4" y="206" width="126" height="50" rx="7"/></g>
+<rect x="332" y="22" width="130" height="66" rx="7" fill="#e6f6f0" stroke="#8fd3bd"/><rect x="508" y="22" width="166" height="66" rx="7" fill="#e6f6f0" stroke="#8fd3bd"/>
+<rect x="508" y="120" width="166" height="56" rx="7" fill="#fff4e2" stroke="#ecc585"/><rect x="332" y="196" width="132" height="72" rx="7" fill="#10202d"/><rect x="508" y="196" width="166" height="72" rx="7" fill="#e6f6f0" stroke="#8fd3bd"/>
+<g fill="#21333f"><text x="14" y="43" font-weight="700">Video</text><text x="14" y="59">every frame decoded</text><text x="14" y="113" font-weight="700">Flight log</text><text x="14" y="129">GPS, altitude, battery</text>
+<text x="176" y="43" font-weight="700">YOLO detector</text><text x="176" y="59">aerial or ground</text><text x="342" y="42" font-weight="700">Tracker and rules</text><text x="342" y="58">objects over time,</text><text x="342" y="73">alerts with reasons</text>
+<text x="518" y="42" font-weight="700">Frame index</text><text x="518" y="58">time, objects, zones,</text><text x="518" y="73">flight data, notes</text><text x="518" y="140" font-weight="700">Vision model, key frames</text><text x="518" y="156">describes what is visible</text>
+<text x="518" y="216" font-weight="700">Nine tools</text><text x="518" y="232">search, look at a frame, track,</text><text x="518" y="247">count, alerts, suggest rules</text><text x="14" y="227" font-weight="700">Owner</text><text x="14" y="243">question, approval</text></g>
+<g fill="#fff"><text x="342" y="216" font-weight="700">Analyst agent</text><text x="342" y="232">picks a tool, reads the</text><text x="342" y="247">result, repeats, answers</text></g>
+<g fill="#587080"><text x="196" y="215">asks</text><text x="172" y="256">answer with evidence</text></g>
+</svg>
+<p><b>The model decides, the code keeps it honest.</b> For each question the model picks its own steps. One question may need a single frame, another a search, an alert and three images. Code limits what can go wrong: a citation of a frame the agent was never shown is sent back once and then removed, tool errors return to the model so it can recover, and it must answer after seven turns.</p>
+<p><b>Alerts stay rule-based.</b> An owner must be able to predict and tune when they are woken at night, so an alert comes from a measured condition. The agent investigates alerts and can suggest a rule change, which applies only after the owner approves it.</p>
+<p><b>One codebase, two models.</b> Development uses Qwen3-VL 4B through Ollama. Setting one key switches production to Gemini 3.5 Flash-Lite. The video and index stay in the browser. The model receives the question, tool results and only the frames the agent opens.</p>
+</section>
+
+<section>
+<h2>3. How the agent keeps context</h2>
+<div class="two"><div>
+<h3>Within a stay</h3><p>Boxes of the same class are linked when they overlap by more than 0.2 IoU with a gap of at most 0.5 s. A track carries its first frame, zone timer and crossings.</p>
+<h3>Within an investigation</h3><p>Each tool result and image stays in the conversation, so the agent can compare the moment before an alert with the alert itself.</p>
+</div><div>
+<h3>Across a conversation</h3><p>The last three questions and answers go with the next one, along with the frames they cited, so “what happened after that?” works.</p>
+<h3>Across recordings</h3><p>Saving stores the video, index, notes, decisions and conversation in the browser. The agent can search every saved recording.</p>
+</div></div>
+<h3>Rules</h3>
+<table>
+<tr><th style="width:27%">Alert</th><th>Condition</th><th style="width:37%">Recommended check</th></tr>
+<tr><td>Loitering (High)</td><td>Person stays in the watch zone for the set time</td><td>Review the start of the stay and check access permissions</td></tr>
+<tr><td>Night presence (High)</td><td>Person in the zone between 22:00 and 06:00, when the start time is known</td><td>Check the clock and the visitor schedule</td></tr>
+<tr><td>Zone entry (High)</td><td>Person crosses into the zone, if switched on</td><td>Review the crossing and verify access</td></tr>
+<tr><td>Repeat vehicle (Review)</td><td>Second zone entry by the same class and color, if switched on</td><td>Compare both images. A match does not prove identity</td></tr>
+<tr><td>Fire, fall, climbing, unattended item (High or Review)</td><td>Repeated in frame notes at least 0.5 s apart. Marked “possible”</td><td>Check the scene and follow the site’s procedure</td></tr>
+<tr><td>Flight safety (High or Critical)</td><td>Battery ≤ 20% or ≤ 10% in the air, altitude above 100 m, telemetry older than 5 s, optional radius</td><td>Check return margin, notify the pilot, verify the link</td></tr>
+</table>
+</section>
+
+<section>
+<h2>4. Results</h2>
+<h3>Frame descriptions</h3>
+<table class="shots">
+<tr><th style="width:20%">Frame</th><th>First version (Qwen3-VL 2B, contact sheets)</th><th>Current version (Qwen3-VL 4B, one image per call)</th></tr>
+<tr><td><img src="../tmp/rep-sidewalk.jpg"/>Sidewalk, frame 42</td><td>cars on road</td><td>Two people stand on sidewalk near crosswalk, holding signs. Vehicles: silver sedan, black sedan (left), white SUV, silver sedan, blue SUV, white sedan (right), all stopped.</td></tr>
+<tr><td><img src="../tmp/rep-gate.jpg"/>Toll gate, frame 52</td><td>vehicles moving on road</td><td>Six vehicles: black SUV, black sedan, white sedan, white van, and two dark cars. All moving through toll booths. No visible people.</td></tr>
+<tr><td><img src="../tmp/rep-door.jpg"/>Front door, frame 53</td><td>A person with a red box walks towards a house</td><td>One person, wearing maroon shirt, shorts, white socks, black shoes, and a black helmet, carries a red backpack. They stand on the porch, facing the white double doors with diamond-patterned glass.</td></tr>
+<tr><td><img src="../tmp/rep-van.jpg"/>Van, frame 53</td><td>white van parked on cobblestone</td><td>One person: dark jacket, black pants, white sneakers, white cap, hand to face. White van, doors open, parked on cobblestones.</td></tr>
+
+</table>
+<h3>What the agent answered</h3>
+<p>Gemini’s answers from the evaluation in Experiment D, unedited.</p>
+<table style="break-inside:auto">
+<tr><th style="width:31%">Question</th><th style="width:27%">Steps it chose</th><th>Answer</th></tr>
+<tr><td>What happened two seconds before the alert?</td><td>Checked alerts, then Looked at 2 s before frame 58</td><td>A person wearing a red shirt and carrying a large red bag stood in front of the door 00:05.1.</td></tr>
+<tr><td>What are the people on the corner holding?</td><td>Searched footage for person, then Looked at frame 60</td><td>The people on the corner are holding white signs 00:07.3.</td></tr>
+<tr><td>Did the battery become a problem?</td><td>Reviewed the recording overview, then Checked alerts, then Looked at frame 385</td><td>A low battery alert triggered at 00:16.0 when the charge dropped to 20%. Check the return route and remaining flight margin 00:16.0.</td></tr>
+<tr><td>Did the driver leave the van, and when?</td><td>Reviewed the recording overview, then Searched footage for “exits van”, person, then Looked at frame 48, then Looked at frame 66</td><td>The driver exits the van starting around 00:05.8 and is fully outside holding a package by 00:08.1.</td></tr>
+</table>
+<h3>Video summaries</h3>
+<table>
+<tr><th style="width:22%">Recording</th><th>One sentence, written by Qwen3-VL 4B from four frames</th></tr>
+<tr><td>Front door approach</td><td>A delivery person in red runs toward a house, stops at the door, and interacts with the lock.</td></tr>
+<tr><td>Driver exits van</td><td>A man drives a white van, opens the door, exits holding a package, and walks away.</td></tr>
+<tr><td>Sidewalk presence</td><td>Cars move through the intersection, with vehicles changing positions across frames while pedestrians stand near the crosswalk.</td></tr>
+</table>
+<h3>Alert and recommendation</h3>
+<figure style="width:80%;margin-left:auto;margin-right:auto"><img src="../tmp/fig-alert.png" /><figcaption>An alert on real footage, with the start, middle and trigger frames cropped to the tracked person.</figcaption></figure>
+</section>
+
+<section>
+<h2>5. What I tried, and what changed</h2>
+<h3>Experiment A: read each image separately</h3>
+<p>The first version saved time by packing 12 small frames into one contact sheet. The methods were compared on the sidewalk clip, where people stand on the corner throughout and the alert is about one of them.</p><table><tr><th>Method</th><th>Captions</th><th>Mention the people</th><th>Name a color</th><th>Average length</th></tr><tr><td>2B model, contact sheet</td><td>104</td><td>0%</td><td>0%</td><td>3 words</td></tr><tr><td>2B model, single image</td><td>16</td><td>100%</td><td>0%</td><td>12 words</td></tr><tr class="pick"><td>4B model, single image</td><td>120</td><td>100%</td><td>100%</td><td>25 words</td></tr></table><p>The sheet was the problem, more than the model size. The prompts also differed: the sheet asked for 4 to 7 words, and only the 4B prompt asked for vehicle color. Summaries taught the same lesson. Asked to summarise its own notes, the 4B model invented a second courier at the front door. Shown four frames together, it described five of six clips correctly when Claude Code checked each sentence against the footage. The sixth, the residential gate, was wrong and is not shown in the app.</p>
+<h3>Experiment B: caption only the frames that matter</h3>
+<p>Describing every frame does not scale, since one caption takes about 5 s on a laptop GPU. The agent already knows when something changes, so it can choose. A frame is captioned at the start, on an alert, on a zone crossing, when a new object has been seen three times, or after one quiet second. The choice uses only past frames, so it would work on a live stream.</p>
+<table>
+<tr><th>Policy</th><th>Model calls</th><th>Recurring facts kept</th><th>Oldest caption when an alert fired</th></tr>
+<tr><td>Every frame</td><td>526 (100%)</td><td>100%</td><td>0 s</td></tr><tr><td>Every 2 s</td><td>32 (6.1%)</td><td>74%</td><td>1.125 s</td></tr><tr><td>Every 1 s</td><td>63 (12.0%)</td><td>90%</td><td>0.125 s</td></tr><tr><td>Key frames, 2 s of quiet</td><td>67 (12.7%)</td><td>86%</td><td>0 s</td></tr><tr class="pick"><td>Key frames, 1 s of quiet (chosen)</td><td>87 (16.5%)</td><td>96%</td><td>0 s</td></tr>
+</table>
+<p>The first setting, two seconds of quiet, kept fewer facts than simply sampling once a second. Its only advantage was a caption on the alert frame itself. Shortening the wait to one second gave the best balance. A “fact” here is a word found in at least 5% of a clip’s full captions, which is a rough measure, and the wait was tuned on the same five clips. It needs checking on new footage.</p>
+<h3>Experiment C: one missed detection can erase an alert</h3>
+<table>
+<tr><th>Confidence cutoff</th><th>Person found (12 checked frames)</th><th>False hits (12 empty frames)</th><th>10 s loitering alert</th></tr>
+<tr><td>40%</td><td>12</td><td>0</td><td>Raised</td></tr><tr class="pick"><td>50% (chosen)</td><td>12</td><td>0</td><td>Raised</td></tr><tr><td>60%</td><td>11</td><td>0</td><td>Missed</td></tr><tr><td>70%</td><td>4</td><td>0</td><td>Missed</td></tr>
+</table>
+<p>At 60% the detector looks almost as good, with 11 of 12 frames. The track still broke for 0.75 s, the timer restarted and the alert vanished. For a time-based rule, continuity matters more than per-frame recall. You can reproduce this by changing the cutoff under Rules.</p>
+<h3>Experiment D: from scripted lookups to an agent</h3>
+<p>The first version matched each question to a fixed lookup and asked the model to phrase the result. It could not answer anything the lookups had not foreseen. The agent replaced it, and testing it with real questions exposed five problems.</p>
+<table>
+<tr><th style="width:36%">What went wrong</th><th>What changed</th></tr>
+<tr><td>Asked when the driver left the van, it cited frame 42, which it had never opened. The number came from an example in my own prompt.</td><td>The prompt contains no example numbers. Unseen frames never become links, and a draft that cites one goes back to the agent to find evidence.</td></tr>
+<tr><td>It said nobody on the corner held anything, and later that one sign was blue. Both signs are white. The people were too small in the full image.</td><td>The frame tool adds a close-up when people are small, and no longer passes along the old note, which the model trusted over the image. The color is now right. Gemini gets this right. The local model still miscounts.</td></tr>
+<tr><td>For “two seconds before the alert” it opened a frame 0.3 s before.</td><td>The frame tool takes an offset, so code does the arithmetic.</td></tr>
+<tr><td>On a newly uploaded clip it opened the first frame, before anyone appeared, and said nobody was there.</td><td>An empty frame now lists the times when people were tracked. On a retry it found the person and described them correctly.</td></tr>
+<tr><td>It thought out loud and repeated calls. One question took 31 s.</td><td>The first turn must be a tool call, the reply format is repeated next to the answer, and a repeated call ends the search. The same question took 8 s.</td></tr>
+</table>
+<p><b>Same agent, two models.</b> Qwen3-VL 4B passed 11 of 13. It said the driver left the van at 7 s, when he steps out at about 6 s, and counted three people with signs where there are two. Gemini 3.5 Flash-Lite passed all 13, with a median of 9 s per question. The set is small, it checks for expected words and frames, and the agent was improved using these questions. I also loosened two checks that had marked correct Gemini answers wrong. Treat this as a regression test.</p>
+<p><b>Choosing the Gemini model.</b> On the day of testing, 3.8 Flash never answered within 18 to 60 s, and the other larger Flash models mostly timed out. 3.5 Flash-Lite replied in about 1 s. The free key allows 15 requests a minute, so the app retries overloads and waits out the limit with a countdown.</p>
+<h3>Experiment E: footage the agent had never seen</h3>
+<p>I ran six new clips through the whole app with two questions each: a real truck fire, a truck yard and a campus filmed by drone, two night scenes, and CCTV of a waiting room. Answers were judged against the footage by hand.</p>
+<table>
+<tr><th style="width:24%"></th><th>Qwen3-VL 4B, local</th><th>Gemini 3.5 Flash-Lite</th></tr>
+<tr><td><b>Correct answers</b></td><td>6 of 12</td><td><b>9 of 12</b></td></tr>
+<tr><td>Truck fire</td><td>Alert at 1.3 s. Two fire engines</td><td>Alert at 0.5 s. Three fire engines, correct</td></tr>
+<tr><td>Masked person</td><td>“Tool or weapon”</td><td>“Crowbar”, intent unknown</td></tr>
+<tr><td>Still wrong</td><td>Worker in the truck yard, direction of walking, crowd size, luggage, car park</td><td>Misses the worker in the truck yard. Does not say the person comes closer. Counts 13 people where there are about 16</td></tr>
+</table>
+<p><b>Invented and missed people.</b> In the local run, the notes described people in the campus clip, where I can find none. My prompt asked “how many people, what clothing”, which assumes there are some. The new prompt says many frames show nobody, and in the Gemini run no campus note described a person. The truck yard shows the other side: a worker stands by a trailer, the detector missed them, and both models answered that nobody was there. One of Gemini’s 24 notes did mention the worker, but the agent relied on the detector’s count. The two columns differ in prompt as well as model.</p>
+<p>Gemini’s summary also said a parked red car was driving. No rule covers weapons or masks, so the masked person raised no alert.</p>
+</section>
+
+<section>
+<h2>6. Testing</h2>
+<p>57 automated checks and two full browser suites run on every push. Agent tests use a scripted model, so they always give the same result. The brief’s own examples are test cases.</p>
+<table>
+<tr><th style="width:30%">Behaviour</th><th>What the test proves</th></tr>
+<tr><td>Truck logged correctly</td><td>A truck is logged when first seen and when it enters the zone, each with its frame.</td></tr>
+<tr><td>Alert raised at midnight</td><td>A person in the zone as the clock passes 00:00 raises one alert. The same behaviour at noon does not.</td></tr>
+<tr><td>Agent behaviour</td><td>It chains tools, receives the real image, recovers from errors, stops when stuck and loses citations it cannot support.</td></tr>
+<tr><td>Emergencies</td><td>Repeated smoke, falls and climbing raise one flag. “No smoke” and “fire hydrant” do not. Low battery and lost telemetry warn once.</td></tr>
+<tr><td>Hostile input</td><td>Text in footage cannot forge an instruction. Oversized, malformed and cross-site requests are refused, and the key never appears in a reply.</td></tr>
+<tr><td>Dynamic input</td><td>Chrome decodes an unseen MP4 with a flight log, detects, describes, saves, reopens, searches and deletes it.</td></tr>
+<tr><td>Model offline</td><td>Footage, alerts and search keep working, and the app says what is missing.</td></tr>
+</table>
+<p><b>Detector check on real footage.</b> Against manual labels at each whole second of the gate and door clips, a person was found in 17 of 21 frames that contained one, with no detections in the three empty frames. This is a small, correlated sample and does not predict accuracy at another site.</p>
+<h2 style="margin-top:16px">7. Scale</h2>
+<table>
+<tr><th style="width:27%">Stage</th><th>Measured on a laptop</th><th>What it means</th></tr>
+<tr><td>Tracking, rules and index</td><td>About 25 µs per frame, steady over 36,000 synthetic frames (one hour at 10 fps). A log search took 3 ms and memory use was 105 MB</td><td>Not the bottleneck. One process could follow many drones.</td></tr>
+<tr><td>Detection in the browser</td><td>4.6 to 4.8 frames per second, single-threaded</td><td>Ten docks at 10 fps would need about 22 such workers. This stage needs a GPU.</td></tr>
+<tr><td>Frame notes, local model</td><td>About 5 s per frame</td><td>Only workable with key-frame selection and a queue.</td></tr>
+<tr><td>One investigation, local model</td><td>10 s on average</td><td>Runs only when someone asks. Gemini took a median of 9 s, including waits on the free limit.</td></tr>
+</table>
+<p>For live docks I would keep the same split. Each drone gets an ordered stream and its own agent state. Detectors run in GPU batches. Captions go through a separate queue that may fall behind without delaying an alert, and flight-safety rules read telemetry directly. The index would move from the browser to Postgres, partitioned by site and day, with old video expiring before the event log does. I have not built or load-tested that version.</p>
+</section>
+
+<section>
+<h2>8. Assumptions and tool choices</h2>
+<div class="two"><div><h3>Assumptions</h3><ul><li>The zone is fixed to the picture, so loitering needs a steady camera view.</li><li>Clips are short. Most are Pexels stock video. Two test clips are from the MEVA dataset (Kitware, CC-BY-4.0), shortened and resized.</li><li>Flight readings on the parking lot clip are simulated.</li></ul></div>
+<div><h3>Known limits</h3><ul><li>No identity, number plate or vehicle model recognition.</li><li>Vehicle color is estimated from pixels.</li><li>Small people seen from high up can be missed.</li><li>The fire flag worked on one real fire. Fall and climbing flags were tested only with scripted notes.</li></ul></div></div>
+<table>
+<tr><th style="width:24%">Choice</th><th style="width:30%">Alternative considered</th><th>Reason</th></tr>
+<tr><td>YOLOv8n trained on VisDrone for aerial video</td><td>EfficientDet Lite, general YOLO11n</td><td>On a sample overhead frame, EfficientDet missed cars and YOLO11n labelled some as bottles. The VisDrone model found six cars.</td></tr>
+<tr><td>YOLO11n (COCO) for ground cameras</td><td>One model for everything</td><td>People at eye level look nothing like people from above.</td></tr>
+<tr><td>Qwen3-VL for descriptions</td><td>CLIP-style embeddings, captions from detections alone</td><td>The gate alert turns on what a person is holding. Text notes can also be searched and read by a reviewer.</td></tr>
+<tr><td>Rules in code</td><td>Asking a model whether a frame is suspicious</td><td>An owner can read, tune and test a rule. The same input always gives the same alert.</td></tr>
+<tr><td>Plain JavaScript modules</td><td>LangChain or a similar framework</td><td>The agent loop is about 100 lines. A framework would hide the part that needed the most testing.</td></tr>
+<tr><td>Gemini in production, Ollama in development</td><td>A model downloaded into the browser</td><td>The browser model needed a 1.45 GB download before its first answer. A small server hides the key and limits use.</td></tr>
+</table>
+<h2 style="margin-top:16px">9. How AI tools were used</h2>
+<ul>
+<li><b>Codex built the first versions</b> in stages, with tests at each stage: a caption-only prototype, then real video, visual notes and incident review.</li>
+<li><b>Failures steered the design.</b> One test caught the citation checker reading “person #2” as frame 2. Two 720p clips stalled in the decoder until output frames were released earlier.</li>
+<li><b>I changed the direction after reviewing the build.</b> It had a text-based patrol simulator and scripted answers. I asked for real footage only, a real agent, and a product rather than a prototype.</li>
+<li><b>Claude Code did the rebuild</b>: the agent loop, tools, interface, key-frame policy, Experiments A, B and D, and the draft of this report. It checked the agent’s answers against the footage, which is how the invented frame was found.</li>
+<li><b>Qwen3-VL and Gemini are part of the product.</b> They write the notes and summaries and run the investigations.</li>
+</ul>
+<h2 style="margin-top:16px">10. Next steps</h2>
+<ol><li>Find small people from above by detecting on image tiles, and make the agent compare the detector with the notes before it says nobody is there.</li><li>Label more clips, including night footage, and report precision and recall per alert type.</li><li>Use GPS and camera pose to place zones on the ground, so they hold while the drone moves.</li><li>Use a tracker that handles longer gaps, then connect a live dock stream and real alert delivery.</li></ol>
+</section>
+</html>

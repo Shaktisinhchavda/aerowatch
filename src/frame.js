@@ -82,25 +82,42 @@ export function explainFrame(a, f, previous = a.frames[f.id - 2]) {
   else reason = "No watch zone set. Draw one to check dwell time.";
   return { change, reason, alert: !!alerts.length };
 }
+// What earlier frames contribute to this one. Written once, before the frame is stored.
+export function remember(a, f) {
+  const oldest = f.boxes.reduce((o, b) => {
+    const k = a.tracks[b.track - 1];
+    const rank = (b.inZone ? 1e6 : 0) + k.hits;
+    return !o || rank > o.rank ? { k, rank } : o;
+  }, null)?.k;
+  const parts = [];
+  if (oldest?.hits > 1) {
+    const crossed = a.events.filter((e) => e.track === oldest.track).length;
+    parts.push(
+      oldest.kind[0].toUpperCase() +
+        oldest.kind.slice(1) +
+        " #" +
+        oldest.track +
+        " tracked for " +
+        (f.t - oldest.start).toFixed(1) +
+        " s across " +
+        oldest.hits +
+        " frames" +
+        (crossed
+          ? ", " +
+            crossed +
+            (crossed === 1 ? " zone crossing." : " zone crossings.")
+          : "."),
+    );
+  }
+  const earlier = a.alerts.filter((r) => r.id < f.id).length;
+  if (earlier)
+    parts.push(
+      earlier + (earlier === 1 ? " earlier alert." : " earlier alerts."),
+    );
+  return parts.join(" ");
+}
 export function describeFrame(f) {
   return [f.note || f.description, f.analysis?.change, f.analysis?.reason]
     .filter(Boolean)
     .join(" ");
-}
-export function paintFrame(f, previous, reader) {
-  const el = (id) => document.getElementById(id);
-  el("frameTitle").textContent = f ? "Frame " + f.id : "Reading video";
-  el("caption").textContent =
-    f?.note || f?.description || "Waiting for this frame to be indexed…";
-  el("frameModel").textContent =
-    f?.reader || (reader ? "AI note pending" : "Detections");
-  el("comparison").textContent = previous
-    ? "Since frame " + previous.id
-    : "Starting point";
-  el("change").textContent = f?.analysis?.change || "—";
-  el("assessment").textContent = f?.analysis?.reason || "—";
-  el("verdict").textContent = f?.analysis?.alert
-    ? "Alert triggered"
-    : "Rule check";
-  el("frameReview").classList.toggle("triggered", !!f?.analysis?.alert);
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Analyst } from "../src/agent.js";
 import { incident, localTime } from "../src/incidents.js";
 import { readFileSync } from "node:fs";
-import { examples } from "../src/review.js";
+import { examples } from "../src/recordings.js";
 const zone = [0.2, 0, 0.65, 1];
 const box = (x = 0.15, kind = "person") => ({
   rect: [x, 0.1, 0.2, 0.25],
@@ -81,6 +81,25 @@ test("Negations, incidental cues and notes too far apart do not raise alerts", (
   add(a, 7, [], "Smoke visible");
   assert.equal(a.alerts.length, 0);
 });
+test("Notes the model wrote for real drone clips raise a fire alert only for the fire", () => {
+  const count = (note) => {
+    const a = new Analyst();
+    for (const t of [0, 1, 2]) add(a, t, [], note);
+    return a.alerts.length;
+  };
+  assert.equal(
+    count(
+      "Aerial view: White semi-truck on fire with smoke, firefighters spraying water. Three red fire trucks with ladders. No people visible.",
+    ),
+    1,
+  );
+  assert.equal(
+    count(
+      "Aerial view of industrial complex with red truck, yellow forklift. No people visible. No smoke or fire.",
+    ),
+    0,
+  );
+});
 test("Later captions can create and retract a warning, leaving other rule results intact", () => {
   const a = new Analyst({ zone, dwell: 1 });
   for (let t = 0; t <= 1; t += 0.5) add(a, t, [box()]);
@@ -105,11 +124,9 @@ test("Gate assessment is unchanged by later observations and uses real frame IDs
   assert.match(c.action, /delivery schedule/);
   for (const f of frames.slice(42))
     a.ingest({ ...f, note: "No people or activity." });
-  assert.deepEqual(incident(a, a.alerts[0]).input, c.input);
+  const later = incident(a, a.alerts[0]);
   assert.deepEqual(
-    JSON.parse(JSON.stringify(c.input)),
-    JSON.parse(readFileSync("src/reviews.json"))[
-      "delivery-42-Person dwelling in zone"
-    ].input,
+    [later.frames.map((f) => f.id), later.context, later.facts],
+    [c.frames.map((f) => f.id), c.context, c.facts],
   );
 });

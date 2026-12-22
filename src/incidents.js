@@ -1,5 +1,5 @@
 // All windowed decisions use presentation time. No access to later frames.
-const cues = [
+export const cues = [
   [
     "Possible fire or smoke",
     /\b(?:flames?|smoke|burning|on fire)\b/i,
@@ -97,10 +97,9 @@ export function watchActivity(a, f, emit) {
     }
   }
 }
-export function cueAlerts(f, state) {
-  const out = [];
-  if (!f.note) return out;
-  const sentences = f.note
+// Hedged, negated and look-alike wording ("fire hydrant") never counts as a hazard.
+export function cueMatches(text) {
+  const sentences = text
     .split(/[.!?;\n]/)
     .filter(
       (s) =>
@@ -108,8 +107,12 @@ export function cueAlerts(f, state) {
           s,
         ),
     );
-  for (const [title, pattern, severity, recommendation] of cues) {
-    if (!sentences.some((s) => pattern.test(s))) continue;
+  return cues.filter(([, pattern]) => sentences.some((s) => pattern.test(s)));
+}
+export function cueAlerts(f, state) {
+  const out = [];
+  if (!f.note) return out;
+  for (const [title, , severity, recommendation] of cueMatches(f.note)) {
     let streak = state.get(title);
     if (!streak || f.t - streak.last > 3) {
       streak = { start: f.t, id: f.id };
@@ -197,20 +200,7 @@ export function incident(a, r) {
               : notes
                 ? "Review the sequence before deciding whether to intervene."
                 : "No visual notes yet. The assessment uses tracked objects only.";
-  const input = {
-    question:
-      "Explain the observed activity leading to this alert in one short sentence. Mention only corroborated observations. Never infer criminal intent or permission.",
-    lookup: { rule: r.title, measurement: r.detail, context },
-    evidence: frames.map((f) => ({
-      id: f.id,
-      t: f.t,
-      observation: (f.note || f.description).slice(0, 240),
-      siteTime: f.siteTime,
-      altitude: f.telemetry?.alt,
-      battery: f.telemetry?.bat,
-    })),
-  };
-  return { frames, action, context, facts, input, key: caseKey(a, r) };
+  return { frames, action, context, facts, key: caseKey(a, r) };
 }
 export function caseKey(a, r) {
   return JSON.stringify([

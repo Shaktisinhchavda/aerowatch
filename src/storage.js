@@ -15,7 +15,7 @@ export const db = () =>
     },
   }));
 const range = (k) => IDBKeyRange.bound([k, 0], [k, Infinity]);
-export async function persist(run, a, turns) {
+export async function persist(run, a) {
   const store = await db();
   const tx = store.transaction(["runs", "frames"], "readwrite");
   const rows = tx.objectStore("frames");
@@ -26,7 +26,6 @@ export async function persist(run, a, turns) {
     rows.put({ ...record(a, f), run: key, name: run.name });
   tx.objectStore("runs").put({
     ...run,
-    turns: turns.slice(-8),
     savedAt: Date.now(),
   });
   await tx.done;

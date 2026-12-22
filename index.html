@@ -3,84 +3,67 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#101923" />
-    <title>AeroWatch · Video intelligence</title>
+    <meta name="theme-color" content="#0e1a22" />
+    <meta
+      name="description"
+      content="Ask questions about security footage and get answers with evidence."
+    />
+    <title>AeroWatch</title>
     <link rel="icon" href="./mark.svg" />
   </head>
   <body>
-    <header>
-      <div class="wrap">
-        <a class="brand" href="./"><img src="./mark.svg" alt="" />AeroWatch</a>
-        <nav>
-          <button data-view="review" class="on">
-            <i data-lucide="panels-top-left"></i>Review</button
-          ><button data-view="evidence">
-            <i data-lucide="layers"></i>Frame index</button
-          ><button data-view="library">
-            <i data-lucide="folder"></i>Library
-          </button>
-        </nav>
-        <div id="sources">
-          <div class="navTitle">Recordings</div>
-          <div id="clips"></div>
-        </div>
-        <div class="sidebarEnd">
-          <span id="engineMode">Browser · local</span>
-          <a href="./report.pdf" target="_blank" rel="noopener"
-            >Project report ↗</a
-          >
-        </div>
-        <button class="primary" id="upload">
-          <i data-lucide="plus"></i>New analysis
+    <aside id="rail">
+      <a class="brand" href="./"><img src="./mark.svg" alt="" />AeroWatch</a>
+      <button class="primary" id="upload">
+        <i data-lucide="plus"></i>Add recording
+      </button>
+      <nav>
+        <button data-view="review" class="on">
+          <i data-lucide="square-play"></i>Review
         </button>
-      </div>
-    </header>
-    <main class="wrap">
-      <section id="review">
-        <div id="launch">
-          <select aria-label="Choose real footage" id="sample">
-            <option value="" disabled>Choose real footage</option>
-            <optgroup label="Ground camera">
-              <option value="delivery">Residential gate</option>
-              <option value="door">Front door approach</option>
-              <option value="van">Driver exits van</option>
-            </optgroup>
-            <optgroup label="Drone">
-              <option value="lot">North parking lot</option>
-              <option value="sidewalk">Sidewalk presence</option>
-              <option value="gate">Toll gate crossings</option>
-            </optgroup>
-          </select>
-          <div class="pageName">
-            <div id="source" class="eyebrow"></div>
-            <h1 id="name">Opening video…</h1>
+        <button data-view="search"><i data-lucide="search"></i>Search</button>
+        <button data-view="library">
+          <i data-lucide="folder"></i>Recordings
+        </button>
+      </nav>
+      <div id="sources" aria-label="Recordings"></div>
+    </aside>
+    <main>
+      <section id="review" inert>
+        <header class="top">
+          <div>
+            <h1 id="name">Opening recording…</h1>
+            <p id="meta"></p>
           </div>
-          <button id="save"><i data-lucide="bookmark"></i> Save</button>
-          <details class="tools">
-            <summary>More</summary>
-            <div class="pop">
-              <button id="rerun">Analyze video again</button>
-              <a id="downloadClip" download>Download MP4</a>
-              <button id="export">Export analysis</button>
-              <button id="simulate">Run simulation</button>
-              <select aria-label="Simulation scenario" id="scenario"></select>
-            </div>
-          </details>
-        </div>
-
+          <div class="topActions">
+            <button id="settings">
+              <i data-lucide="sliders-horizontal"></i>Alert rules
+            </button>
+            <button id="save"><i data-lucide="bookmark"></i>Save</button>
+            <details class="menu">
+              <summary aria-label="More">
+                <i data-lucide="ellipsis"></i>
+              </summary>
+              <div>
+                <button id="describe">Describe frames with AI</button>
+                <button id="rerun">Analyze again</button>
+                <button id="incidentReport">Export incident report</button>
+                <button id="export">Export data (JSON)</button>
+                <a id="downloadClip" download>Download video</a>
+              </div>
+            </details>
+          </div>
+        </header>
         <div id="progress" hidden>
-          <div id="state"></div>
-          <progress></progress><button id="cancel">Cancel</button>
+          <span id="state" role="status"></span><progress></progress>
+          <button id="cancel">Cancel</button>
         </div>
-
-        <div class="columns">
-          <div class="recording">
+        <div class="workspace">
+          <div class="stageColumn">
             <article class="player">
               <div id="stage">
                 <video id="video" muted playsinline preload="auto"></video>
-                <div id="map" hidden></div>
-                <canvas id="overlay"></canvas><span id="frameNo"></span
-                ><span id="live"></span>
+                <canvas id="overlay"></canvas>
               </div>
               <div class="timeline">
                 <div id="pins"></div>
@@ -96,385 +79,246 @@
               </div>
               <div class="controls">
                 <button id="play" title="Play or pause">
-                  <i data-lucide="play"></i></button
-                ><button id="back" title="Previous frame">
-                  <i data-lucide="skip-back"></i></button
-                ><button id="forward" title="Next frame">
-                  <i data-lucide="skip-forward"></i></button
-                ><span id="time"></span>
-                <select id="speed" aria-label="Playback speed">
-                  <option>0.5×</option>
-                  <option selected>1×</option>
-                  <option>2×</option></select
-                ><button
+                  <i data-lucide="play"></i>
+                </button>
+                <button id="back" title="Previous frame">
+                  <i data-lucide="chevron-left"></i>
+                </button>
+                <button id="forward" title="Next frame">
+                  <i data-lucide="chevron-right"></i>
+                </button>
+                <span id="time"></span>
+                <button id="edit" title="Draw a watch zone">
+                  <i data-lucide="square-dashed-mouse-pointer"></i
+                  ><span>Watch zone</span>
+                </button>
+                <button
                   id="boxes"
                   title="Show or hide detections"
                   class="active"
                 >
-                  <i data-lucide="scan"></i></button
-                ><button id="full" title="Fullscreen">
+                  <i data-lucide="scan"></i>
+                </button>
+                <select id="speed" aria-label="Playback speed">
+                  <option>0.5×</option>
+                  <option selected>1×</option>
+                  <option>2×</option>
+                </select>
+                <button id="full" title="Full screen">
                   <i data-lucide="maximize"></i>
                 </button>
               </div>
             </article>
-
-            <div id="coverageRow">
-              <span id="coverage"></span
-              ><span id="readState" role="status"></span
-              ><button id="stopRead" hidden>Stop</button>
-            </div>
-          </div>
-          <article class="inspector">
-            <div class="switcher">
-              <button id="frameTab" class="chosen">Current frame</button
-              ><button id="ask">
-                <i data-lucide="messages-square"></i>Ask analyst
+            <div class="tabs" role="tablist">
+              <button role="tab" data-panel="alerts">
+                Alerts <span id="badge"></span>
               </button>
-            </div>
-            <section id="frameReview">
-              <div class="bar">
-                <h2 id="frameTitle">Frame analysis</h2>
-                <span class="pill" id="frameModel"></span>
-              </div>
-              <div id="caption"></div>
-              <div id="contextLines">
-                <h3 id="comparison">Change</h3>
-                <p id="change"></p>
-                <h3 id="verdict">Rule check</h3>
-                <p id="assessment"></p>
-                <button id="openCase" hidden>Review incident ↓</button>
-              </div>
-            </section>
-            <section id="chat" hidden>
-              <div class="chatEngine">
-                <span id="engineName"></span
-                ><button type="button" data-close>Back to frame</button>
-              </div>
-              <div class="thread">
-                <div id="conversation"></div>
-                <div id="prompts"></div>
-                <div id="turn"></div>
-                <div id="reason" aria-live="polite"></div>
-                <div id="reply" aria-live="polite"></div>
-                <button id="look" hidden>Inspect frame</button>
-                <small id="lookHint" hidden></small>
-                <div id="imageAnswer" aria-live="polite"></div>
-              </div>
-              <div class="compose">
-                <label class="check"
-                  ><input type="checkbox" id="across" /> Search saved
-                  recordings</label
-                >
-                <form id="askForm">
-                  <input
-                    id="question"
-                    maxlength="200"
-                    aria-label="Question"
-                    required
-                    placeholder="Ask about this footage…"
-                  /><button class="primary">Ask</button>
-                </form>
-              </div>
-            </section>
-          </article>
-        </div>
-        <div class="lower">
-          <article class="panel">
-            <div class="tabs">
-              <button data-panel="alerts" class="on">
-                Alerts <span id="badge"></span></button
-              ><button data-panel="objects">Objects</button
-              ><button data-panel="logs">Tracks</button>
+              <button role="tab" data-panel="log">Activity</button>
+              <button role="tab" data-panel="frame">Frame details</button>
             </div>
             <div id="items"></div>
-          </article>
-          <article class="overview">
-            <div class="bar">
-              <h2>Recording overview</h2>
-              <span class="pill" id="status"></span>
-            </div>
-            <div class="recap" id="summary"></div>
-            <div id="counts"></div>
-            <div class="rules">
-              <div>
-                <h3><i data-lucide="scan-line"></i>Watch zone</h3>
-                <p id="zoneText"></p>
+            <p id="credit"></p>
+          </div>
+          <article id="analyst">
+            <header>
+              <h2>Analyst</h2>
+              <span id="engineState"></span>
+              <button id="clearChat" hidden>Clear</button>
+            </header>
+            <div id="scroll">
+              <div id="brief">
+                <p id="briefText"></p>
               </div>
-              <div class="actions">
-                <button id="edit">Draw zone</button
-                ><button id="settings">
-                  <i data-lucide="sliders-horizontal"></i>Rules
-                </button>
+              <div id="thread" aria-live="polite"></div>
+              <div id="starters"></div>
+              <div id="offline" hidden>
+                <b>The analyst is offline</b>
+                <p>Footage, alerts and search still work.</p>
+                <button id="reconnect">Reconnect</button>
               </div>
             </div>
+            <form id="askForm">
+              <textarea
+                id="question"
+                rows="1"
+                maxlength="400"
+                aria-label="Question"
+                placeholder="Ask about this recording"
+              ></textarea>
+              <button class="primary" id="send" title="Send">
+                <i data-lucide="arrow-up"></i>
+              </button>
+            </form>
+            <small id="privacy"></small>
           </article>
         </div>
-        <section id="case" hidden>
-          <div class="caseTop">
-            <div>
-              <span>Incident review</span>
-              <h3 id="caseTitle"></h3>
-            </div>
-            <select id="caseState" aria-label="Review status">
-              <option>Open</option>
-              <option>Reviewed</option>
-              <option>Escalated</option>
-              <option>False alarm</option>
-            </select>
-          </div>
-          <div id="caseFacts"></div>
-          <div class="caseGrid">
-            <div id="caseSteps"></div>
-            <div>
-              <div id="caseModel"></div>
-              <p id="caseAnswer"></p>
-              <p id="caseContext"></p>
-              <div class="nextAction">
-                <strong>Recommended check</strong>
-                <p id="caseAction"></p>
-              </div>
-              <button id="caseAnalyze" hidden>Analyze sequence</button>
-            </div>
-          </div>
-        </section>
-        <div id="memory">
-          <details id="memoryDetails">
-            <summary>Analysis settings &amp; visual notes</summary>
-            <p id="engineDescription"></p>
-            <label id="cloudOptions" hidden class="check"
-              ><input type="checkbox" id="useCloud" /> Use Gemini this session.
-              Questions, retrieved notes and requested images go to Google.
-              Free-tier data may be used to improve products. Use only
-              non-sensitive examples.</label
-            >
-            <div id="readerControls">
-              <select id="sampling" aria-label="Frames to describe">
-                <option value="current">Current frame</option>
-                <option value="sample">Every second</option>
-                <option value="all">Every frame</option>
-              </select>
-              <button id="readFrames">Read with AI</button>
-            </div>
-            <small id="readHelp"></small>
-            <div id="decision"></div>
-            <div id="chapters"></div>
-          </details>
-        </div>
-        <details id="timelineDetails">
-          <summary>Activity timeline</summary>
-          <article class="brief">
-            <div class="bar">
-              <h2>Activity timeline</h2>
-              <button id="incidentReport">Export brief</button
-              ><select id="timelineFilter" aria-label="Filter events">
-                <option value="">All activity</option>
-                <option value="alert">Incidents</option>
-                <option value="entered">Entries</option>
-                <option value="exited">Exits</option>
-              </select>
-            </div>
-            <div id="timeline"></div>
-          </article>
-        </details>
-        <details id="telemetryDetails">
-          <summary>Flight telemetry</summary>
-          <article class="flight">
-            <div class="bar">
-              <h3><i data-lucide="radio"></i>Flight telemetry</h3>
-              <span class="pill" id="telemetryType"></span>
-            </div>
-            <div id="readings"></div>
-          </article>
-        </details>
-        <p id="notice"></p>
       </section>
-      <section id="evidence" hidden>
-        <div class="heading">
+      <section id="search" hidden>
+        <header class="top">
           <div>
-            <div class="eyebrow" id="indexName"></div>
-            <h1>Frame index</h1>
+            <h1>Search footage</h1>
+            <p id="indexName"></p>
           </div>
-          <button id="csv">Download CSV</button>
-        </div>
-        <article>
-          <div class="empty" id="indexHint"></div>
-          <form id="filters">
-            <label
-              >Scene or activity<input
-                id="find"
-                type="search"
-                placeholder="e.g. garage"
-            /></label>
-            <label
-              >Object<select id="kind">
-                <option value="">All objects</option>
-              </select></label
-            ><label
-              >Estimated color<select id="color">
-                <option value="">All colors</option>
-                <option>red</option>
-                <option>blue</option>
-                <option>white</option>
-                <option>gray</option>
-                <option>dark</option>
-              </select></label
-            ><label
-              >From (s)<input
-                type="number"
-                min="0"
-                step="any"
-                id="from" /></label
-            ><label
-              >To (s)<input type="number" min="0" step="any" id="to" /></label
-            ><label>Track ID<input type="number" min="1" id="track" /></label
-            ><button type="reset">Clear</button>
-          </form>
-          <div class="bar">
-            <b id="total"></b>
-            <div class="actions">
-              <button id="prev">Previous</button><button id="next">Next</button>
-            </div>
-          </div>
-          <div id="results"></div>
-        </article>
-      </section>
-      <section id="library" hidden>
-        <div class="heading">
-          <div>
-            <div class="eyebrow">ON THIS DEVICE</div>
-            <h1>Saved recordings</h1>
-          </div>
-        </div>
-        <p>
-          Saved videos, indexes and telemetry stay in this browser until deleted
-          or browser storage is cleared.
-        </p>
-        <article class="history">
-          <div class="bar"><h3>Search recordings</h3></div>
-          <form id="historyForm">
-            <select id="historyKind" aria-label="Saved object"></select
-            ><select id="historyColor" aria-label="Saved color"></select
-            ><button>Find sightings</button>
-          </form>
-          <div id="prior"></div>
-        </article>
-        <article id="saved"></article>
-      </section>
-      <footer>
-        <span
-          >YOLO11n · COCO &nbsp; / &nbsp; YOLOv8n · VisDrone &nbsp; / &nbsp;
-          Frame indexing</span
-        >
-        <div>
-          <a href="./report.pdf" target="_blank">Project report ↗</a> &nbsp;
-          <a
-            href="https://github.com/Shaktisinhchavda/aerowatch"
-            target="_blank"
-            rel="noopener"
-            >GitHub ↗</a
+          <div class="topActions"><button id="csv">Export CSV</button></div>
+        </header>
+        <form id="filters">
+          <input
+            id="find"
+            type="search"
+            aria-label="Words"
+            placeholder="Search what the camera saw, e.g. holding a sign"
+          />
+          <select id="kind" aria-label="Object">
+            <option value="">Any object</option>
+          </select>
+          <select id="color" aria-label="Estimated color">
+            <option value="">Any color</option>
+            <option>red</option>
+            <option>blue</option>
+            <option>white</option>
+            <option>gray</option>
+            <option>dark</option>
+          </select>
+          <label
+            >From <input type="number" min="0" step="any" id="from" /> s</label
+          >
+          <label>to <input type="number" min="0" step="any" id="to" /> s</label>
+          <label class="check"
+            ><input type="checkbox" id="every" />Every frame</label
+          >
+          <button type="reset">Clear</button>
+        </form>
+        <div class="resultBar">
+          <b id="total"></b>
+          <span
+            ><button id="prev">Previous</button
+            ><button id="next">Next</button></span
           >
         </div>
-      </footer>
+        <div id="results" class="cards"></div>
+      </section>
+      <section id="library" hidden>
+        <header class="top">
+          <div>
+            <h1>Recordings</h1>
+            <p>Saved recordings stay in this browser until you delete them.</p>
+          </div>
+        </header>
+        <form id="historyForm">
+          <input
+            id="historyWords"
+            type="search"
+            aria-label="Search all saved recordings"
+            placeholder="Search all saved recordings, e.g. white van"
+          />
+          <button>Search</button>
+        </form>
+        <div id="prior"></div>
+        <h2 class="group" id="savedTitle">Saved</h2>
+        <div id="saved" class="cards"></div>
+        <h2 class="group">Samples</h2>
+        <div id="samples" class="cards"></div>
+      </section>
     </main>
     <dialog id="importer">
       <form id="importForm">
-        <div class="bar">
-          <h2>Analyze video</h2>
-          <button type="button" data-close>✕</button>
-        </div>
-        <div class="body">
-          <p id="uploadInfo"></p>
+        <header>
+          <h2>Add recording</h2>
+          <button type="button" data-close aria-label="Close">
+            <i data-lucide="x"></i>
+          </button>
+        </header>
+        <label class="drop" id="drop">
+          <i data-lucide="upload"></i>
+          <b id="fileName">Choose a video or drop it here</b>
+          <small>MP4 (H.264), up to 2 minutes and 200 MB</small>
+          <input id="file" type="file" accept="video/mp4,.mp4" required />
+        </label>
+        <fieldset>
+          <legend>Camera</legend>
           <label
-            >Camera perspective<select id="camera">
-              <option value="ground">Ground / CCTV · YOLO11n</option>
-              <option value="drone">Aerial · YOLOv8n VisDrone</option>
-            </select></label
+            ><input type="radio" name="camera" value="drone" checked /><span
+              ><b>Drone</b>Filmed from above</span
+            ></label
           >
           <label
-            >Video · MP4, H.264<input
-              id="file"
-              type="file"
-              accept="video/mp4,.mp4"
-              required /></label
-          ><small>Up to 120 seconds, 7,200 frames, 4K and 200 MB.</small>
-          <label
-            >Visual reasoning<select id="autoRead">
-              <option value="">Detections only</option>
-              <option value="sample">Add AI notes every second</option>
-              <option selected value="all">AI notes on every frame</option>
-            </select></label
+            ><input type="radio" name="camera" value="ground" /><span
+              ><b>Fixed camera</b>Gate, door or street level</span
+            ></label
           >
-          <small id="uploadHint"></small>
-          <label
-            >Flight telemetry · optional CSV<input
-              type="file"
-              accept=".csv"
-              id="sensor" /></label
-          ><a href="./telemetry.csv" download>Download CSV example</a>
-          <p>
-            No telemetry? Visual analysis still works. Draw a watch zone on the
-            video to activate presence alerts.
-          </p>
-          <button class="primary">Start analysis</button>
-        </div>
+        </fieldset>
+        <label class="field"
+          >Flight log (optional)
+          <input type="file" accept=".csv" id="sensor" />
+          <small
+            >CSV with GPS, altitude and battery.
+            <a href="./telemetry.csv" download>See the format</a></small
+          >
+        </label>
+        <p class="hint" id="uploadInfo"></p>
+        <footer>
+          <button type="button" data-close>Cancel</button
+          ><button class="primary">Analyze</button>
+        </footer>
       </form>
     </dialog>
     <dialog id="rules">
       <form id="ruleForm">
-        <div class="bar">
-          <h2>Detection rules</h2>
-          <button type="button" data-close>✕</button>
-        </div>
-        <div class="body">
-          <label
-            >Recording start · site time (optional)<input
-              type="time"
-              step="1"
-              id="startTime"
-          /></label>
-          <label class="check"
-            ><input type="checkbox" id="repeats" />Review repeat entries by
-            person track or vehicle color and class</label
-          >
-          <label
-            >Flight radius from first GPS reading (m, optional)<input
-              type="number"
-              min="1"
-              id="radius" /></label
-          ><label class="check"
-            ><input type="checkbox" id="restricted" />Alert when a person
-            crosses into this zone</label
-          ><label
-            >Minimum detector confidence (%)<input
-              id="threshold"
-              type="number"
-              min="40"
-              max="95"
-              required /></label
-          ><label
-            >Continuous zone presence (seconds)<input
-              id="dwell"
-              type="number"
-              min="1"
-              max="120"
-              required
-          /></label>
-          <p>
-            Setting a site time enables person alerts between 22:00 and 06:00
-            inside the zone. Repeat entries must be at least two seconds apart.
-            Color matches cannot establish identity. An object center must stay
-            inside the rectangle. Gaps over 0.5 seconds break a track. The zone
-            is fixed to the image, so use a stationary view to assess loitering.
-          </p>
-          <p>
-            Flight rules flag battery at or below 20% in flight and altitude
-            above 100 m. Missing readings expire after 5 seconds.
-          </p>
-          <div class="actions">
-            <button type="button" id="clearZone">Remove zone</button
-            ><button class="primary">Apply rules</button>
-          </div>
-        </div>
+        <header>
+          <h2>Alert rules</h2>
+          <button type="button" data-close aria-label="Close">
+            <i data-lucide="x"></i>
+          </button>
+        </header>
+        <h3>Watch zone</h3>
+        <label class="row"
+          >Alert after
+          <span
+            ><input id="dwell" type="number" min="1" max="120" required />
+            seconds inside</span
+          ></label
+        >
+        <label class="check"
+          ><input type="checkbox" id="restricted" />Alert whenever a person
+          enters</label
+        >
+        <label class="check"
+          ><input type="checkbox" id="repeats" />Alert on repeat visits by the
+          same person or a similar vehicle</label
+        >
+        <button type="button" id="clearZone">Remove watch zone</button>
+        <h3>Night presence</h3>
+        <label class="row"
+          >Recording started at <input type="time" step="1" id="startTime"
+        /></label>
+        <p class="hint">
+          With a start time set, anyone inside the zone between 22:00 and 06:00
+          raises an alert.
+        </p>
+        <h3>Flight</h3>
+        <label class="row"
+          >Maximum distance from launch
+          <span
+            ><input type="number" min="1" id="radius" placeholder="Off" />
+            m</span
+          ></label
+        >
+        <p class="hint">
+          Battery at 20% or below, altitude above 100 m and a lost link always
+          raise an alert.
+        </p>
+        <h3>Detection</h3>
+        <label class="row"
+          >Minimum confidence
+          <span
+            ><input id="threshold" type="number" min="40" max="95" required />
+            %</span
+          ></label
+        >
+        <footer>
+          <button type="button" data-close>Cancel</button
+          ><button class="primary">Apply rules</button>
+        </footer>
       </form>
     </dialog>
     <div id="toast" role="status" hidden></div>
