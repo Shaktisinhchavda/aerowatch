@@ -62,7 +62,7 @@ Request limits (see `.env.example`) are kept in memory. On Vercel each running c
 - Tracker numbers are not identities. A person who is hidden for half a second gets a new number.
 - The watch zone is fixed to the picture, so it suits steady views.
 - Color comes from pixels and is an estimate.
-- The sample clips are stock footage from Pexels. Flight readings on the parking lot clip are simulated.
+- The sample clips are stock footage from Pexels.
 
 ## License
 

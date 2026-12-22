@@ -12,26 +12,5 @@
       "answer": "A man drives a white van, opens the door, exits holding a package, and walks away.",
       "model": "qwen3-vl:4b"
     }
-  },
-  "sidewalk": {
-    "footage": true,
-    "answer": {
-      "answer": "Cars move through the intersection, with vehicles changing positions across frames while pedestrians stand near the crosswalk.",
-      "model": "qwen3-vl:4b"
-    }
-  },
-  "gate": {
-    "footage": true,
-    "answer": {
-      "answer": "Vehicles move through toll lanes, with some stopping at booths, others passing, and a few waiting in line as the camera captures the toll plaza from above.",
-      "model": "qwen3-vl:4b"
-    }
-  },
-  "lot": {
-    "footage": true,
-    "answer": {
-      "answer": "A drone circles a parking lot, showing cars parked in rows, trees, and empty spaces from above.",
-      "model": "qwen3-vl:4b"
-    }
   }
 }

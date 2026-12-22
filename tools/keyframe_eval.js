@@ -1,8 +1,7 @@
 // Compare captioning policies against a full set of per-frame captions.
 // Usage: node tools/keyframe_eval.js [clip ...]
-import { readFileSync } from "node:fs";
 import { Analyst } from "../src/agent.js";
-import { examples } from "../src/recordings.js";
+import { recordings, read } from "../tests/fixtures/index.js";
 import { keyframes } from "../src/keyframes.js";
 const stop = new Set(
   "the and are with near one two three four five six seven eight nine ten there visible image frame this that from into onto several some other people person car cars vehicle vehicles stand stands standing".split(
@@ -19,10 +18,9 @@ const clips =
     : ["sidewalk", "gate", "delivery", "door", "van"];
 const total = {};
 for (const clip of clips) {
-  const notes = JSON.parse(readFileSync("public/" + clip + ".notes.json"));
-  const a = new Analyst(examples[clip]);
-  for (const f of JSON.parse(readFileSync("public/" + clip + ".json")))
-    a.ingest(f);
+  const notes = read(clip + ".notes");
+  const a = new Analyst(recordings[clip]);
+  for (const f of read(clip)) a.ingest(f);
   if (a.frames.some((f) => !notes[f.id])) {
     console.log(clip, "skipped: needs a caption for every frame");
     continue;

@@ -98,7 +98,7 @@ const sample = new Analyst({
   dwell: 5,
   telemetry: parseTelemetry(readFileSync("public/telemetry.csv", "utf8")),
 });
-JSON.parse(readFileSync("public/lot.json")).forEach((f) => sample.ingest(f));
+read("lot").forEach((f) => sample.ingest(f));
 test("actual sample covers every frame and preserves ordering", () => {
   assert.equal(sample.frames.length, 503);
   assert.equal(sample.frames[0].boxes.length, 6);
@@ -141,9 +141,7 @@ test("GPS boundary is optional and deduplicated", () => {
 test("confidence changes continuity on real footage", () => {
   for (const threshold of [0.5, 0.6]) {
     const a = new Analyst({ threshold, zone: [0.45, 0.46, 0.52, 0.63] });
-    JSON.parse(readFileSync("public/sidewalk.json")).forEach((f) =>
-      a.ingest(f),
-    );
+    read("sidewalk").forEach((f) => a.ingest(f));
     assert.deepEqual(
       a.alerts.map((r) => r.id),
       threshold === 0.5 ? [81] : [],
@@ -152,6 +150,7 @@ test("confidence changes continuity on real footage", () => {
 });
 
 import { examples } from "../src/recordings.js";
+import { recordings, read } from "./fixtures/index.js";
 for (const [name, count, times] of [
   ["delivery", 96, [5.125, 7.125]],
   ["door", 96, [7.125]],
@@ -223,10 +222,10 @@ test("frame changes are chronological and frozen at the time of observation", ()
 });
 test("every real frame has a visual note, its own or a recent one, and a computed explanation", () => {
   let total = 0;
-  for (const key of Object.keys(examples)) {
-    const notes = JSON.parse(readFileSync("public/" + key + ".notes.json"));
-    const a = new Analyst(examples[key]);
-    for (const f of JSON.parse(readFileSync("public/" + key + ".json"))) {
+  for (const key of Object.keys(recordings)) {
+    const notes = read(key + ".notes");
+    const a = new Analyst(recordings[key]);
+    for (const f of read(key)) {
       const row = a.ingest({ ...f, note: notes[f.id] });
       const note = noteFor(a, row);
       assert.ok(note.note.trim() && row.analysis.reason && row.analysis.change);

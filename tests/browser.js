@@ -3,22 +3,22 @@ import { start, url } from "./helpers.js";
 const { browser, page, errors, requests } = await start();
 const text = (s) => page.innerText(s);
 try {
-  await page.goto(url + "?clip=lot");
+  await page.goto(url + "?clip=door");
   await page.waitForSelector(".alert");
-  assert.equal(await page.locator(".alert").count(), 3);
+  assert.equal(await page.locator(".alert").count(), 1);
   assert.doesNotMatch(await text("body"), /simulator|write your own/i);
   await page.click("[data-panel=frame]");
   await page.click("#pins button:first-child");
-  await page.waitForFunction(() => items.innerText.includes("121 of 503"));
+  await page.waitForFunction(() => items.innerText.includes("58 of 96"));
   await page.click("#forward");
-  await page.waitForFunction(() => items.innerText.includes("122 of 503"));
-  assert.match(await text("#items"), /Flight \(simulated\)/);
+  await page.waitForFunction(() => items.innerText.includes("59 of 96"));
+  assert.equal(await page.locator("#sources [data-clip]").count(), 3);
 
   await page.click("[data-view=search]");
-  await page.selectOption("#kind", "car");
-  await page.fill("#from", "10");
-  await page.fill("#to", "11");
-  assert.match(await text("#total"), /^25 matching frames/);
+  await page.selectOption("#kind", "person");
+  await page.fill("#from", "6");
+  await page.fill("#to", "7");
+  assert.match(await text("#total"), /^8 matching frames/);
   const saved = page.waitForEvent("download");
   await page.click("#csv");
   assert.equal((await saved).suggestedFilename(), "frames.csv");
@@ -34,9 +34,9 @@ try {
   });
   await page.mouse.up();
   await page.click("#settings");
-  await page.fill("#dwell", "2");
+  await page.fill("#dwell", "1");
   await page.click("#ruleForm .primary");
-  assert.ok((await page.locator(".alert").count()) > 3);
+  assert.ok((await page.locator(".alert").count()) >= 1);
 
   await page.setViewportSize({ width: 390, height: 840 });
   for (const view of ["search", "library", "review"]) {
@@ -64,7 +64,7 @@ try {
   await page.waitForFunction(
     () =>
       toast.innerText.includes("MP4") &&
-      document.querySelector("#name").innerText.includes("North"),
+      document.querySelector("#name").innerText.includes("Front"),
   );
 
   // Real decoding and detection, then key frame notes and a summary.

@@ -217,6 +217,27 @@ test("An overloaded Gemini is tried again, a refused request is not", async () =
   assert.deepEqual(await run(429), [1, 429]);
 });
 
+test("A last turn that asks for a tool instead of answering is asked again", async () => {
+  const run = async (...replies) => {
+    const bodies = [];
+    const send = async (url, options) => {
+      bodies.push(JSON.parse(options.body));
+      return new Response(JSON.stringify(gemini(replies[bodies.length - 1])));
+    };
+    const out = await converse(
+      { ...ask(), final: true },
+      { GEMINI_API_KEY: "k" },
+      send,
+    ).catch((e) => e);
+    return [bodies.length, out.text || out.status, bodies[0].contents.at(-1)];
+  };
+  const tool = { functionCall: { name: "list_alerts", args: {} } };
+  const [calls, text, last] = await run(tool, { text: "Nobody came." });
+  assert.deepEqual([calls, text], [2, "Nobody came."]);
+  assert.match(last.parts[0].text, /^Answer now/);
+  assert.deepEqual((await run(tool, tool, tool)).slice(0, 2), [3, 502]);
+});
+
 test("A per-minute limit says when to continue, a daily limit does not", async () => {
   const limited = async (id) =>
     converse(

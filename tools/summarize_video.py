@@ -4,8 +4,7 @@ Prints candidates. Compare each with the sheet in tmp/cap/<clip>-sheet.jpg befor
 """
 import base64, json, sys
 import cv2, numpy as np, requests
-CLIPS = {"delivery": "home gate camera", "door": "front door camera", "van": "roadside camera",
-         "sidewalk": "drone over a street corner", "gate": "drone over a toll plaza", "lot": "drone circling a parking lot"}
+CLIPS = {"delivery": "home gate camera", "door": "front door camera", "van": "roadside camera"}
 for clip in sys.argv[1:] or CLIPS:
     n = len(json.load(open(f"public/{clip}.json")))
     video = cv2.VideoCapture(f"public/{clip}.mp4")

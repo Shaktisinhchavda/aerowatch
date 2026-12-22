@@ -4,7 +4,7 @@ Compares the first caption set (git revision 09a7d56) with the current one.
 """
 import json, re, subprocess
 old = json.loads(subprocess.check_output(["git", "show", "09a7d56:public/sidewalk.notes.json"]).decode("utf8"))
-new = json.load(open("public/sidewalk.notes.json", encoding="utf8"))
+new = json.load(open("tests/fixtures/sidewalk.notes.json", encoding="utf8"))
 last = str(len(old))
 single = {k: v for k, v in old.items() if (int(k) - 1) % 8 == 0 or k == last}
 sheet = {k: v for k, v in old.items() if k not in single}

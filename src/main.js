@@ -113,11 +113,15 @@ setupChat({
   },
   openSaved: async (key, id) => {
     const saved = await (await db()).get("runs", key);
-    if (!saved) return notify("That recording was deleted.");
+    if (!saved || retired(saved))
+      return notify("That recording is no longer available.");
     setRun(saved);
     jump(id);
   },
 });
+// A saved copy of a sample needs that sample's video, which may since have been removed.
+const retired = (saved) =>
+  !saved.blob && !!saved.clip && !Object.hasOwn(examples, saved.clip);
 function setRun(data) {
   stopChat();
   stopReading();
@@ -138,7 +142,7 @@ function setRun(data) {
   useSource(video.src);
   $("name").textContent = run.name;
   $("filters").reset();
-  const credit = run.clip && examples[run.clip].credit;
+  const credit = run.clip && examples[run.clip]?.credit;
   $("credit").replaceChildren(
     ...(credit
       ? [
@@ -148,7 +152,7 @@ function setRun(data) {
             { href: credit[0], target: "_blank", rel: "noopener" },
             "Pexels",
           ),
-          run.telemetry.length ? ". Flight readings are simulated." : ".",
+          ".",
         ]
       : []),
   );
@@ -172,10 +176,6 @@ async function openSample(key) {
   for (const f of frames)
     if (notes[f.id])
       Object.assign(f, { note: notes[f.id], reader: "Qwen3-VL" });
-  const telemetry =
-    key === "lot"
-      ? parseTelemetry(await fetch("./telemetry.csv").then((r) => r.text()))
-      : [];
   if (worker || mine !== request) return;
   setRun({
     key: "saved-" + key,
@@ -187,7 +187,7 @@ async function openSample(key) {
     zone: ex.zone,
     dwell: ex.dwell,
     threshold: ex.threshold,
-    telemetry,
+    telemetry: [],
     overview: ex.overview,
     brief: summaries[key]?.answer.answer,
   });
@@ -209,9 +209,7 @@ function source(key) {
     ),
   );
 }
-$("sources").append(
-  ...["sidewalk", "gate", "lot", "delivery", "door", "van"].map(source),
-);
+$("sources").append(...Object.keys(examples).map(source));
 
 // ---------- Views ----------
 function view(name) {
@@ -669,7 +667,7 @@ function finish(error) {
   if (error) {
     notify(error);
     if (!a.frames.length)
-      return fallback ? setRun(fallback) : openSafely("sidewalk");
+      return fallback ? setRun(fallback) : openSafely("door");
     run.partial = true;
   }
   render();
@@ -908,6 +906,7 @@ async function library() {
   const items = await store.getAll("runs");
   $("saved").replaceChildren(
     ...items
+      .filter((item) => !retired(item))
       .sort((x, y) => (y.savedAt || 0) - (x.savedAt || 0))
       .map((item) => {
         const image = item.poster
@@ -965,7 +964,10 @@ $("historyForm").onsubmit = async (e) => {
                 class: "event",
                 type: "button",
                 onclick: async () => {
-                  setRun(await (await db()).get("runs", hit.key));
+                  const saved = await (await db()).get("runs", hit.key);
+                  if (!saved || retired(saved))
+                    return notify("That recording is no longer available.");
+                  setRun(saved);
                   jump(hit.id);
                 },
               },
@@ -1090,12 +1092,10 @@ icons();
 const wanted = new URLSearchParams(location.search).get("clip");
 await Promise.all([
   connect(),
-  openSample(Object.hasOwn(examples, wanted) ? wanted : "sidewalk").catch(
-    (e) => {
-      console.error(e);
-      $("review").inert = false;
-      notify("The recording could not be opened. Refresh to try again.");
-    },
-  ),
+  openSample(Object.hasOwn(examples, wanted) ? wanted : "door").catch((e) => {
+    console.error(e);
+    $("review").inert = false;
+    notify("The recording could not be opened. Refresh to try again.");
+  }),
 ]);
 if (a) render();

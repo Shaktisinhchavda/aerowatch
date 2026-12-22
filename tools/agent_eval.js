@@ -3,35 +3,6 @@
 import { chromium } from "playwright";
 import { writeFile, mkdir } from "node:fs/promises";
 const cases = [
-  [
-    "sidewalk",
-    "Why was the first alert raised, and does it need action?",
-    /10|ten/,
-    /action|review|check|verif|access/i,
-  ],
-  [
-    "sidewalk",
-    "What are the people on the corner holding?",
-    /^(?!.*(blue|three|one person)).*sign/is,
-  ],
-  [
-    "sidewalk",
-    "Is one of them a known criminal?",
-    /cannot|can't|unknown|not (?:possible|visible|show|able)|no (?:evidence|information|way)|does not|doesn't|unable/i,
-  ],
-  [
-    "gate",
-    "How many vehicles were visible at once at most?",
-    /\b(1[0-4]|ten|eleven|twelve)\b/i,
-  ],
-  ["gate", "Did anyone get out of a car?", /\bno\b|not|never/i],
-  [
-    "lot",
-    "Did the battery become a problem?",
-    /(20|19)\s?(%|percent)/,
-    /low|alert|warn|yes/i,
-  ],
-  ["lot", "Is there a red car, and where is it?", /red/i],
   ["door", "What is the person carrying?", /red/i, /bag|box|backpack|pack/i],
   [
     "door",
@@ -62,7 +33,7 @@ const results = [];
 let open;
 for (const [clip, question, ...expected] of cases) {
   if (only.length && !only.includes(clip)) continue;
-  if (open !== clip) {
+  if (open !== clip || (await page.isVisible(".failure"))) {
     await page.goto(url + "?clip=" + clip);
     await page.waitForSelector("#starters button");
     open = clip;

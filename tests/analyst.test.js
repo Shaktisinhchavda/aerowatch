@@ -3,14 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Analyst, parseTelemetry } from "../src/agent.js";
 import { incident } from "../src/incidents.js";
-import { examples } from "../src/recordings.js";
+import { recordings, read } from "./fixtures/index.js";
 import { investigate, cite } from "../src/analyst.js";
 import { runTool } from "../src/tools.js";
 function open(key) {
-  const read = (p) => JSON.parse(readFileSync("public/" + p));
-  const notes = read(key + ".notes.json");
+  const notes = read(key + ".notes");
   const run = {
-    ...examples[key],
+    ...recordings[key],
     demo: true,
     telemetry:
       key === "lot"
@@ -18,7 +17,7 @@ function open(key) {
         : [],
   };
   const a = new Analyst(run);
-  for (const f of read(key + ".json")) a.ingest({ ...f, note: notes[f.id] });
+  for (const f of read(key)) a.ingest({ ...f, note: notes[f.id] });
   const grabbed = [];
   return {
     a,

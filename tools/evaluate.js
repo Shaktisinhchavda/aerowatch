@@ -1,11 +1,9 @@
-import { readFileSync } from "node:fs";
+import { read } from "../tests/fixtures/index.js";
 import { Analyst, inside } from "../src/agent.js";
 // Human-reviewed central region on frames 1,11,...,111 in both clips.
 // One standing pedestrian in sidewalk, none in the corresponding gate area.
 const zone = [0.45, 0.46, 0.52, 0.63];
-const clips = ["sidewalk", "gate"].map((name) =>
-  JSON.parse(readFileSync("public/" + name + ".json")),
-);
+const clips = ["sidewalk", "gate"].map((name) => read(name));
 for (const threshold of [0.4, 0.5, 0.6, 0.7]) {
   let tp = 0,
     fp = 0,
@@ -47,7 +45,7 @@ for (const [clip, truth] of [
   ["delivery", "011111111110"],
   ["door", "011111111111"],
 ]) {
-  const rows = JSON.parse(readFileSync("public/" + clip + ".json"));
+  const rows = read(clip);
   const missed = [],
     extra = [];
   let hits = 0,

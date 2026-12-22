@@ -1,7 +1,7 @@
 """Caption frames one image at a time with Qwen3-VL 4B. Resumable: finished frames are skipped.
 
-Usage: python tools/caption_frames.py lot:8 sidewalk gate van door
-"lot:8" reads every 8th frame. The app carries a note forward to the unread frames in between.
+Usage: python tools/caption_frames.py van door:8
+"door:8" reads every 8th frame. The app carries a note forward to the unread frames in between.
 Results go to tmp/cap/<clip>.json. Copy them to public/<clip>.notes.json after checking them.
 """
 import base64, json, re, sys, time
@@ -11,9 +11,6 @@ import cv2, requests
 MODEL = "qwen3-vl:4b"
 SCENES = {
     "delivery": ("a home's gate camera", "the people (how many, clothing, which side of the gate, what they hold or do) and the gate (open or closed)"),
-    "sidewalk": ("a security drone's video of a street corner", "the people (how many, where, what they do or hold) and the vehicles (color, type, stopped or moving)"),
-    "gate": ("a security drone's video of a toll plaza", "the vehicles (how many, color, type, at a booth or moving) and any visible people"),
-    "lot": ("a security drone's video of a parking lot", "the vehicles (color, type, parked or moving), the empty areas and any visible people"),
     "door": ("a front door camera", "the people (how many, clothing, what they do or carry) and where they are relative to the house and door"),
     "van": ("a roadside camera", "the people (how many, clothing, what they do or carry) and the vehicles (color, type, doors open or closed)"),
 }

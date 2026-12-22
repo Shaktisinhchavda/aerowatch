@@ -120,9 +120,7 @@ export function qwenPrompt(mode, messages, final) {
   const last = messages.at(-1);
   let open = "";
   if (mode === "chat") {
-    if (final)
-      prompt +=
-        "<|im_start|>user\nAnswer now from the evidence above, without more tools, in at most three sentences.<|im_end|>\n";
+    if (final) prompt += "<|im_start|>user\n" + ANSWER_NOW + "<|im_end|>\n";
     else if (last.role === "tool")
       prompt +=
         "<|im_start|>user\nReply with either one tool call and nothing else, or the final answer in at most three sentences with [frame N] after each claim.<|im_end|>\n";
@@ -135,6 +133,8 @@ export function qwenPrompt(mode, messages, final) {
     prompt: prompt + "<|im_start|>assistant\n<think>\n\n</think>\n\n" + open,
   };
 }
+const ANSWER_NOW =
+  "Answer now from the evidence above, without more tools, in at most three sentences.";
 export function readQwen(raw) {
   const calls = [];
   const text = raw
@@ -188,6 +188,8 @@ export function geminiBody(mode, messages, final) {
       last.parts.push(part);
     else contents.push({ role: "user", parts: [part] });
   }
+  // Switching tools off is not enough: Gemini may still ask for one instead of answering.
+  if (final) contents.push({ role: "user", parts: [{ text: ANSWER_NOW }] });
   return {
     systemInstruction: { parts: [{ text: prompts[mode] }] },
     contents,
@@ -232,6 +234,15 @@ export function readGemini(data) {
   };
 }
 export async function converse(input, env, send = fetch, signal) {
+  // A hosted model now and then replies with nothing usable. Asking again usually works.
+  for (let left = 2; ; left--) {
+    const reply = await request(input, env, send, signal);
+    if (reply.text || reply.calls.length) return reply;
+    if (!left || provider(env).type !== "gemini")
+      reject(502, "The analyst returned an empty answer. Try again.");
+  }
+}
+async function request(input, env, send, signal) {
   check(input);
   const { mode, messages, final = false } = input;
   const { type, model } = provider(env);
@@ -304,8 +315,6 @@ export async function converse(input, env, send = fetch, signal) {
     ? readGemini(data)
     : readQwen(prefix + (data.response || ""));
   if (final) reply.calls = [];
-  if (!reply.text && !reply.calls.length)
-    reject(502, "The analyst returned an empty answer. Try again.");
   return { ...reply, model };
 }
 async function ready(env, send) {

@@ -6,7 +6,7 @@ const p = await b.newPage({
   viewport: { width: 1360, height: 860 },
   deviceScaleFactor: 1.5,
 });
-await p.goto(url + "?clip=sidewalk");
+await p.goto(url + "?clip=door");
 await p.waitForSelector("#starters button");
 await p.fill(
   "#question",
