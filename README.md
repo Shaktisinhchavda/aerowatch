@@ -2,6 +2,8 @@
 
 An AI security analyst for drone and camera footage. Ask a question in plain words. The agent searches the recording, opens the frames it needs, and answers with links to its evidence.
 
+**Live app:** https://aerowatch-three.vercel.app
+
 ## Run it
 
 Needs Node 24, Chrome or Edge, and [Ollama](https://ollama.com) with a vision model.
